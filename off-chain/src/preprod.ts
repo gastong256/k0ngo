@@ -24,21 +24,26 @@ function supportedSegment(era: Era, first: bigint, end: bigint): boolean {
 }
 
 /** Check a Blockfrost-compatible provider's canonical point and actual tx horizon. */
-export async function verifyPreprodProvider(provider: Pick<IFetcher, "get">, first: bigint, end: bigint): Promise<void> {
-  if (typeof first !== "bigint" || typeof end !== "bigint" || first < 86400n || first >= end) {
-    throw new Error("Invalid settlement slot range");
-  }
+export async function readPreprodTip(provider: Pick<IFetcher, "get">, range?: { first: bigint; end: bigint }) {
+  if (range && (typeof range.first !== "bigint" || typeof range.end !== "bigint" ||
+      range.first < 86400n || range.first >= range.end)) throw new Error("Invalid settlement slot range");
   // Provider errors can contain credential-bearing URLs.
   const paths = ["genesis", "blocks/slot/86400", "blocks/latest", "network/eras"];
-  const [genesis, point, tip, eras] = await Promise.all(
-    paths.map(async (path) => provider.get(path)),
-  ).catch(() => { throw new Error("Preprod chain identity or era history unavailable"); });
+  const [genesis, point, tip, eras] = await Promise.all(paths.map(path => provider.get(path)))
+    .catch(() => { throw new Error("Preprod chain identity or era history unavailable"); });
   if (genesis?.network_magic !== 1 || genesis.system_start !== systemStart ||
       point?.hash !== checkpointHash || point.slot !== checkpointSlot || point.time !== checkpointTime ||
       !Number.isSafeInteger(tip?.slot) || tip.slot < checkpointSlot || typeof tip.hash !== "string" ||
       !/^[a-f0-9]{64}$/.test(tip.hash) || tip.time !== checkpointTime + tip.slot - checkpointSlot ||
-      BigInt(tip.slot) >= end || !Array.isArray(eras) ||
-      !eras.some((era) => supportedSegment(era, first, end))) {
+      !Array.isArray(eras)) throw new Error("Provider does not establish preprod identity and the required clock segment");
+  const first = range?.first ?? BigInt(tip.slot);
+  const end = range?.end ?? first + 1n;
+  if (BigInt(tip.slot) >= end || !eras.some((era) => supportedSegment(era, first, end))) {
     throw new Error("Provider does not establish preprod identity and the required clock segment");
   }
+  return { slot: Number(tip.slot), time: Number(tip.time), hash: tip.hash as string };
+}
+
+export async function verifyPreprodProvider(provider: Pick<IFetcher, "get">, first: bigint, end: bigint): Promise<void> {
+  await readPreprodTip(provider, { first, end });
 }

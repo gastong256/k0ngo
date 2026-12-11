@@ -1,0 +1,323 @@
+{
+  "coveredChain": "k0ngo-native-conway",
+  "epoch": 5,
+  "inclusion": {
+    "nativeSlot": 1864,
+    "nativeTx": "f45c7bc141fc9e3b6cf5cace67ff197a97f93b442d9b1854b1be54894a9ee334",
+    "preprodBlock": {
+      "hash": "b9c9c3a9815c629aa173a789c0a7296e7c85c5631371093a0811ea1e5d05a4a3",
+      "height": 5517770,
+      "previous_block": "3e348b1ff5dfca19d560f8457c7836ca8a4bb575df2d8b80d8a8f4a953b9ad8b",
+      "slot": 141336488,
+      "time": 1797019688
+    }
+  },
+  "plan": {
+    "coveredChain": "k0ngo-native-conway",
+    "entropyChain": "preprod",
+    "epochs": [
+      5
+    ],
+    "expiryWaitSeconds": 0,
+    "maxNativeSeconds": 440,
+    "maxResets": 1,
+    "poolIndices": [
+      2,
+      1
+    ],
+    "settlementTest": "yaci",
+    "slotsPerPool": 600,
+    "smallGenesisStakeFraction": "1/1000",
+    "smallModeledZeroProbability": "0.8747"
+  },
+  "purchases": {
+    "large": {
+      "acceptance": {
+        "block": "f83a4ecb768e5e4d612da655364292d42e0bcec35befb25e3b1aa89998778b15",
+        "fees": "634820",
+        "hash": "fb30985e47f2431033d1b82b19b18b3c77da1e42b37939db3beb6947e32be819",
+        "invalidAfter": "2271",
+        "invalidBefore": "2151",
+        "slot": "2152"
+      },
+      "acceptedMs": 1797019530000,
+      "confirmedTaggedOutputs": [
+        {
+          "address": "addr_test1wpvl4kkevcm6mpkarqxl6ucpr7vd464jv673a6a0wamuezq436u4t",
+          "amount": [
+            {
+              "quantity": "20000000",
+              "unit": "lovelace"
+            },
+            {
+              "quantity": "1",
+              "unit": "59fadad96637ad86dd180dfd73011f98daeab266bd1eebaf7777cc884b30"
+            }
+          ],
+          "datum": "d87a9fd8799f581c59fadad96637ad86dd180dfd73011f98daeab266bd1eebaf7777cc885820509dc4de8b1639495ba9dd246e25818282015be89b7fb56263fcc25d2579c9a4d8799fd8799f581c0f6543c25d8ae88fb9c1a3fd5372ccc3a3bbdba71dd038ce42d8b0e1ffd8799fd8799fd8799f581cc3959c7fc76a11b91f68818c09a73ccf721495f3281ec04a3bfe9beeffffffffd8799fd8799f581ce12e67f3dfad5c016e8225ad016da0350738ec5ce6fb950135340023ffd8799fd8799fd8799f581caed07c4cdfadd584769d93329dbf05d3a33fd6a0a50b49f0c3c27a9dffffffffd8799fd8799f581c03e9cff9f8e87e1097664c23e3def6b8252fa6de3ba23be00caf7b0bffd8799fd8799fd8799f581c2616bcb265dcca4142c1f6dfb20ceb4461c350e08b54eda117f3bda9ffffffff581ce3befae96a736adaaec0a5a76d71945be238efe0c98c4b51c32c1953051b000001a266b850885820b706bec31baa7628686147381b7d639271ffecd33207202c02bb3e5b3df3ddbfffff",
+          "index": 0
+        },
+        {
+          "address": "addr_test1qq8k2s7ztk9w3raecx3l65mjenp68w7m5uwaqwxwgtvtpcwrjkw8l3m2zxu376yp3sy6w0x0wg2ftuegrmqy5wl7n0hqnqy8tx",
+          "amount": [
+            {
+              "quantity": "3000000",
+              "unit": "lovelace"
+            }
+          ],
+          "datum": "d8799f01581c59fadad96637ad86dd180dfd73011f98daeab266bd1eebaf7777cc88d8798000ff",
+          "index": 1
+        },
+        {
+          "address": "addr_test1qqq36jnmgv4fe3swfcxlgjdcc8y9sxuy9eww7g9gkhf7m2ry6y9nwgjnrs2h2zg2hkf0aqyspz0rmktelh8a74mpsw3qhavwh3",
+          "amount": [
+            {
+              "quantity": "2000000",
+              "unit": "lovelace"
+            }
+          ],
+          "datum": "d8799f01581c59fadad96637ad86dd180dfd73011f98daeab266bd1eebaf7777cc88d87a8000ff",
+          "index": 2
+        }
+      ],
+      "cutoffMs": "1797019685000",
+      "haskellEligibleSlots": [
+        3000,
+        3002,
+        3009,
+        3011,
+        3012,
+        3014,
+        3015,
+        3037,
+        3042,
+        3045,
+        3061,
+        3072,
+        3080,
+        3084,
+        3091,
+        3096,
+        3101,
+        3106,
+        3115,
+        3118,
+        3127,
+        3129,
+        3136,
+        3144,
+        3164,
+        3166,
+        3175,
+        3178,
+        3179,
+        3185,
+        3195,
+        3200,
+        3203,
+        3206,
+        3221,
+        3229,
+        3234,
+        3251,
+        3254,
+        3255,
+        3257,
+        3260,
+        3261,
+        3267,
+        3269,
+        3273,
+        3277,
+        3280,
+        3292,
+        3295,
+        3300,
+        3301,
+        3321,
+        3326,
+        3333,
+        3338,
+        3339,
+        3344,
+        3350,
+        3352,
+        3353,
+        3360,
+        3363,
+        3371,
+        3373,
+        3378,
+        3391,
+        3392,
+        3394,
+        3400,
+        3401,
+        3403,
+        3405,
+        3421,
+        3424,
+        3425,
+        3436,
+        3438,
+        3441,
+        3443,
+        3445,
+        3447,
+        3452,
+        3455,
+        3457,
+        3458,
+        3464,
+        3470,
+        3473,
+        3478,
+        3491,
+        3504,
+        3510,
+        3521,
+        3524,
+        3528,
+        3529,
+        3539,
+        3540,
+        3542,
+        3546,
+        3550,
+        3552,
+        3561,
+        3566,
+        3571,
+        3577,
+        3580,
+        3582,
+        3593,
+        3597,
+        3599
+      ],
+      "id": "59fadad96637ad86dd180dfd73011f98daeab266bd1eebaf7777cc88",
+      "native": {
+        "attestExit": 3,
+        "checked": 600,
+        "eligible": 112,
+        "issuance": "canonical covered history, preprod anchor or timely Active acceptance unavailable (preprod anchor has insufficient confirmations)",
+        "observedPreprodSuccessors": 6,
+        "outcome": "VALID_K_POSITIVE",
+        "preprodAcceptanceFound": false
+      },
+      "seed": {
+        "outputIndex": 1,
+        "txId": "628fea6a3ee0a72a60e23766ad2f8674fae5c39cd17ee60af805cc58ea062af2"
+      }
+    },
+    "small": {
+      "acceptance": {
+        "block": "69cfaf16d84125db6d15e17e512b9e81d329cfd8ca251d4764b3ec45fdaa8740",
+        "fees": "634820",
+        "hash": "1e8b94b38624dc5b7b3aea5670ec2abc820016b2289a567c4b7ec9f0ba2d48e1",
+        "invalidAfter": "2267",
+        "invalidBefore": "2147",
+        "slot": "2148"
+      },
+      "acceptedMs": 1797019526000,
+      "confirmedTaggedOutputs": [
+        {
+          "address": "addr_test1wr5pple6sluqc6kp8k9dmjetw2hr274xz3pptq2wlmg0yrclhyzqz",
+          "amount": [
+            {
+              "quantity": "20000000",
+              "unit": "lovelace"
+            },
+            {
+              "quantity": "1",
+              "unit": "e810ff3a87f80c6ac13d8addcb2b72ae357aa6144215814efed0f20f4b30"
+            }
+          ],
+          "datum": "d87a9fd8799f581ce810ff3a87f80c6ac13d8addcb2b72ae357aa6144215814efed0f20f5820509dc4de8b1639495ba9dd246e25818282015be89b7fb56263fcc25d2579c9a4d8799fd8799f581c0f6543c25d8ae88fb9c1a3fd5372ccc3a3bbdba71dd038ce42d8b0e1ffd8799fd8799fd8799f581cc3959c7fc76a11b91f68818c09a73ccf721495f3281ec04a3bfe9beeffffffffd8799fd8799f581ce12e67f3dfad5c016e8225ad016da0350738ec5ce6fb950135340023ffd8799fd8799fd8799f581caed07c4cdfadd584769d93329dbf05d3a33fd6a0a50b49f0c3c27a9dffffffffd8799fd8799f581c03e9cff9f8e87e1097664c23e3def6b8252fa6de3ba23be00caf7b0bffd8799fd8799fd8799f581c2616bcb265dcca4142c1f6dfb20ceb4461c350e08b54eda117f3bda9ffffffff581c80e8c650fa7435222a97df60fe947b7aefe86eab43d4b99722daaec1051b000001a266b850885820b706bec31baa7628686147381b7d639271ffecd33207202c02bb3e5b3df3ddbfffff",
+          "index": 0
+        },
+        {
+          "address": "addr_test1qq8k2s7ztk9w3raecx3l65mjenp68w7m5uwaqwxwgtvtpcwrjkw8l3m2zxu376yp3sy6w0x0wg2ftuegrmqy5wl7n0hqnqy8tx",
+          "amount": [
+            {
+              "quantity": "3000000",
+              "unit": "lovelace"
+            }
+          ],
+          "datum": "d8799f01581ce810ff3a87f80c6ac13d8addcb2b72ae357aa6144215814efed0f20fd8798000ff",
+          "index": 1
+        },
+        {
+          "address": "addr_test1qqq36jnmgv4fe3swfcxlgjdcc8y9sxuy9eww7g9gkhf7m2ry6y9nwgjnrs2h2zg2hkf0aqyspz0rmktelh8a74mpsw3qhavwh3",
+          "amount": [
+            {
+              "quantity": "2000000",
+              "unit": "lovelace"
+            }
+          ],
+          "datum": "d8799f01581ce810ff3a87f80c6ac13d8addcb2b72ae357aa6144215814efed0f20fd87a8000ff",
+          "index": 2
+        }
+      ],
+      "cutoffMs": "1797019685000",
+      "haskellEligibleSlots": [],
+      "id": "e810ff3a87f80c6ac13d8addcb2b72ae357aa6144215814efed0f20f",
+      "native": {
+        "attestExit": 3,
+        "checked": 600,
+        "eligible": 0,
+        "issuance": "canonical covered history, preprod anchor or timely Active acceptance unavailable (preprod anchor has insufficient confirmations)",
+        "observedPreprodSuccessors": 6,
+        "outcome": "VALID_K_ZERO",
+        "preprodAcceptanceFound": false
+      },
+      "seed": {
+        "outputIndex": 0,
+        "txId": "716800a964f5fba593a8a45e1a9ae8c47a03a199944a35b9a58650abf6227a0a"
+      }
+    }
+  },
+  "scope": "Archived test release. Native proofs and preprod entropy with purchases confirmed on Yaci.",
+  "settlement": "Yaci magic 42",
+  "settlements": {
+    "expired": [],
+    "paid": []
+  },
+  "syntheticControls": {
+    "beneficiaryDelta": "20000000",
+    "cancellation": "0817bd49a7f881d5d56ef8da1a1b07d0db7d68749c6ac644785358d6019dbd6d",
+    "confirmedPayout": "9814239e3e61b5b50f26919be29c1fa372eaa55863cb439da7c024b8767e3b5b",
+    "fixture": "synthetic financial negative controls",
+    "fundedPolicy": "525b8a940cfb75a4d288204c64ff5f16cb2c25fa1ba9ff1ecccd80f7",
+    "pausedSettings": true,
+    "rejected": [
+      "shared premium",
+      "altered signature",
+      "altered context",
+      "changed beneficiary",
+      "short payout",
+      "signed positive event",
+      "duplicate claim"
+    ],
+    "rejectedCompetingAcceptance": "1a0b64852f4a193c0efd007bf661e9bc6172c12046e2a4fafef349939a130df0",
+    "settlement": {
+      "blockOneHash": "8e42fc33ec03ce52bdf6ee5781844f3f2d9faa95eea8d4a40f1cda7b992ec4f1",
+      "name": "yaci"
+    }
+  },
+  "unsignedPositiveExpiry": {
+    "exUnits": {
+      "mem": "726538",
+      "steps": "249737203"
+    },
+    "fee": "583897",
+    "hash": "6beaf140bce957685e651911984cdf4410d5acfc717b4e87d10a5a3218c80356",
+    "reserveReturn": "20000000",
+    "validity": {
+      "from": 1797192677000,
+      "invalidBefore": 175299,
+      "invalidHereafter": 175419,
+      "until": 1797192797000
+    }
+  }
+}

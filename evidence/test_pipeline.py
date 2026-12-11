@@ -15,6 +15,7 @@ import pipeline
 from policy_binding import applied_policy
 from settlement import Preprod, preprod_slot
 from test_index import responses
+from yaci_scenario import preprod_has_transaction
 
 CASES = HERE / "fixture/pipeline"
 VECTORS = parse((HERE.parent / "protocol/v1/vectors.json").read_bytes())
@@ -60,6 +61,53 @@ class Attestation(unittest.TestCase):
             self.assertEqual(result["outcome"], {2: "INVALID", 3: "INDETERMINATE"}[code])
             self.assertFalse(self.denied.exists())
         return result
+
+    def test_prospective_lookup_distinguishes_absence_from_unavailable(self):
+        txid = "ab" * 32
+        for reply, expected in [([], False), ([{"tx_hash": txid}], True), ({}, None),
+                                ([{}], None), ([{"tx_hash": "cd" * 32}], None)]:
+            with self.subTest(reply=reply), patch("yaci_scenario.koios", return_value=reply):
+                self.assertIs(preprod_has_transaction(txid), expected)
+        for error in (Invalid("invalid document"), Unavailable("oversized document"), TimeoutError()):
+            with self.subTest(error=error), patch("yaci_scenario.koios", side_effect=error):
+                self.assertIsNone(preprod_has_transaction(txid))
+
+    def test_replay_public_prospective_purchases_and_native_epoch(self):
+        archive = HERE / "fixture/financial"
+        record = parse((archive / "measurements.json").read_bytes())
+        release = parse((archive / "release.json").read_bytes())
+        self.assertEqual(release["settlement"]["name"], "yaci")
+        self.assertEqual(set(record["purchases"]), {"small", "large"})
+        inc = record["inclusion"]
+        block = native("native-block", data=(archive / "native-inclusion.cbor").read_bytes())
+        self.assertEqual(block["slot"], inc["nativeSlot"])
+        self.assertEqual(block["anchors"][inc["nativeTx"]], inc["preprodBlock"]["hash"])
+        for name, purchase in record["purchases"].items():
+            with self.subTest(pool=name):
+                case = archive / name
+                for file, expected in parse((case / "sha256.json").read_bytes()).items():
+                    self.assertEqual(digest((case / file).read_bytes()), expected)
+                ctx = case / "context.json"
+                obs = parse((case / "observation.json").read_bytes())
+                self.assertGreater(obs["activePool"]["individualPoolStake"]["numerator"], 0)
+                self.assertEqual(obs["coveredHistory"]["inclusion"]["hash"], block["hash"])
+                self.assertEqual(obs["preprodAnchor"]["block"]["hash"], inc["preprodBlock"]["hash"])
+                scan = native("verify", ctx, digest(ctx.read_bytes()), case / "proofs.slots")
+                self.assertEqual(scan["slotsChecked"], 600)
+                self.assertEqual(scan["eligibleSlots"], purchase["haskellEligibleSlots"])
+                self.assertEqual(scan["outcome"], purchase["native"]["outcome"])
+                unit = purchase["id"] + "4b30"
+                state, = [o for o in purchase["confirmedTaggedOutputs"] if any(a["unit"] == unit for a in o["amount"])]
+                self.assertEqual({a["unit"]: a["quantity"] for a in state["amount"]}, {"lovelace": "20000000", unit: "1"})
+                active = native("active-view", data=bytes.fromhex(state["datum"]))
+                policy = parse((case / "policy.json").read_bytes())
+                self.assertEqual(active["address"], state["address"])
+                self.assertEqual(active["policyId"], purchase["id"])
+                for key in ("deploymentId", "epoch", "pool", "attestorKey"):
+                    self.assertEqual(active[key], policy[key])
+                self.assertLess(int(purchase["acceptedMs"]), active["quoteUntilMs"])
+                self.assertEqual(purchase["native"]["attestExit"], 3)
+                self.assertFalse((case / "certificate.json").exists())
 
     def test_both_full_scans_certificates_and_portable_archives(self):
         measured = parse((CASES / "measurements.json").read_bytes())["cases"]

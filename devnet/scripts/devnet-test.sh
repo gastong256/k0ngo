@@ -190,7 +190,7 @@ INDEXER_URL="$API_URL" node integration.test.mjs
 for component in off-chain protocol; do
   if [ -f "../$component/Justfile" ]; then
     echo "Running $component integration tests against the devnet ..."
-    INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
+    K0NGO_YACI_LIVE=1 INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
       just -f "../$component/Justfile" test
   fi
 done

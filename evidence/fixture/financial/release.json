@@ -1,0 +1,32 @@
+{
+  "deployment": {
+    "systemStartMs": "1797019517000",
+    "checkpointSlot": "6",
+    "checkpointHash": "3b645b468660a33b80820614e8486c92c3a0a5ced6e9b1cc4565dc3206b2b6ae",
+    "coveredReset": "068e3eb14246634017e6851513a9abcf87d9cd6d8f4b878d1f0743ba9fa665d0",
+    "version": 1,
+    "settlementGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+    "settingsPolicy": "378e9cfebf89feaf9302a9c23d3c93810a5af3584646dac952d1aed2",
+    "feeAddress": {
+      "paymentKey": "011d4a7b432a9cc60e4e0df449b8c1c8581b842e5cef20a8b5d3eda8",
+      "stake": {
+        "kind": "key",
+        "hash": "64d10b3722531c1575090abd92fe8090089e3dd979fdcfdf576183a2"
+      }
+    }
+  },
+  "deploymentId": "509dc4de8b1639495ba9dd246e25818282015be89b7fb56263fcc25d2579c9a4",
+  "templateHash": "d2b371ace06fc46aa4aae294b484f6b50ff80baf490be96d0fe708ed",
+  "settlement": {
+    "name": "yaci",
+    "blockOneHash": "8e42fc33ec03ce52bdf6ee5781844f3f2d9faa95eea8d4a40f1cda7b992ec4f1"
+  },
+  "settings": {
+    "seedUtxo": {
+      "txHash": "56bff2a4c2d47bb37a122a10897be78cc321e4b77b005064a6658b24b61e5668",
+      "outputIndex": 0
+    },
+    "authKeyHash": "011d4a7b432a9cc60e4e0df449b8c1c8581b842e5cef20a8b5d3eda8",
+    "applyDelay": 0
+  }
+}

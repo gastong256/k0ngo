@@ -277,3 +277,5 @@ export async function topupOnDevnet(
   }
   return false;
 }
+
+export { nodeRegistration } from "./underwriting.js";

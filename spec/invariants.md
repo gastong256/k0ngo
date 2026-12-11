@@ -29,8 +29,10 @@ The policy fixtures use two distinct seeds and the real V3 script hashes
 derived by applying the shared Deployment and each seed. Each witness sees
 the whole transaction, including other instances' inputs and payments.
 `just test-off-chain` checks the Mesh binding. `just test-evidence` replays the
-captured native evidence and imports both signed CLI archives. The strict root test also runs the Settings smoke
-test against a disposable Yaci node. [Applied policy tests](../on-chain/test_policy.py) · [Context fixtures](../on-chain/policy_context.py) · [Wire vectors](../on-chain/test_protocol.py)
+captured native evidence and imports both signed CLI archives. The strict root
+test runs the Settings and financial suites on one Yaci node. The table records
+the compiled-contract checks and the chain evidence they require.
+[Applied policy tests](../on-chain/test_policy.py) · [Context fixtures](../on-chain/policy_context.py) · [Wire vectors](../on-chain/test_protocol.py)
 
 | ID | Exercised property | Remaining chain or operational evidence |
 | --- | --- | --- |
@@ -60,6 +62,19 @@ chain, followed the immutable headers through both epoch transitions and
 signed the two Haskell-checked schedules. The preprod index, acceptance
 transaction and Active outputs were simulated. The archive and parser tests
 exercise KNG-01, KNG-02, KNG-03, KNG-10, KNG-11 and KNG-13. [Evidence procedures and measurements](../docs/evidence.md#local-evidence-commands)
+
+### Confirmed Yaci payments
+
+The financial suite checks each accepted policy's full reserve and the two
+premium receipts against the confirmed outputs, buyer's fee and recipient
+balances. The ledger selected one winner between a cancellation and a signed
+acceptance of the same offer. In the synthetic certificate control, the
+ledger paid the fixed beneficiary after a Settings pause and rejected the
+second signed claim. Plutus evaluation rejected a shared premium across two
+policies and individual changes to the certificate, beneficiary and amount.
+The prospective suite separately requires a native certificate for its zero
+payout and a confirmed reserve return at expiry.
+[Financial suite](../off-chain/integration/financial.test.ts) · [Run conditions](../off-chain/README.md#financial-integration)
 
 ### Transaction feasibility
 

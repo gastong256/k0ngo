@@ -11,14 +11,15 @@ the coverage. The payment is agreed in advance and can differ from the operator'
 
 ## Project status
 
-A native Conway experiment verified zero and 124 eligible slots for two pools in
-the same 600-slot epoch. The v1 Aiken policy now enforces issuance, acceptance,
-cancellation, claim and expiry. The local evidence CLI generates native proofs and signs reusable event
-certificates. Its integration test used native covered-chain blocks and a
-simulated preprod acceptance. The contract suite evaluates the compiled mint
-and spend handlers with signed test vectors. Prospective purchase, the financial
-transaction flow and preprod settlement still need chain confirmation.
-[Evidence commands](docs/evidence.md#local-evidence-commands) · [Gate R](docs/praos-feasibility.md) · [V1 interface](spec/interfaces.md) · [Contract checks](spec/invariants.md#v1-verification)
+The v1 Aiken contract and MeshJS CLI support funded offers, acceptance,
+cancellation, claim and expiry. Yaci confirmed two prospective purchases with
+20 ADA reserved per policy and a 3 ADA / 2 ADA premium split. The complete
+native scans found zero and 112 eligible slots in the covered epoch. A separate
+synthetic certificate test paid the full 20 ADA after Settings was paused and
+the ledger rejected a duplicate claim. A genuine v1 certificate requires a
+timely acceptance on canonical preprod and 2,160 successor blocks after the
+entropy block. The prospective payout and confirmed expiry gates remain open.
+[Financial integration and CLI](off-chain/README.md) · [Native evidence commands](docs/evidence.md#local-evidence-commands) · [Gate R](docs/praos-feasibility.md) · [Contract checks](spec/invariants.md#v1-verification)
 
 ## How a policy would work
 
@@ -97,16 +98,16 @@ devnet and clears its connection settings.
 
 For manual work, `just -f devnet/Justfile dev` starts a persistent local node and
 Yaci Store indexer and writes their public connection settings to the tracked root
-`.env`. A nonblank `INDEXER_URL` selects the local MeshJS `YaciProvider`. With
-`INDEXER_URL` blank or absent, the CLI uses Demeter's Blockfrost-compatible API for
-`CARDANO_NETWORK`. The scaffold's public-network default is `preview`. The pilot
-targets `preprod` for settlement. Each policy separately identifies the chain
-whose leadership slots it covers.
+`.env`. The policy CLI requires an explicit `--network yaci` or `--network preprod`
+and a matching release file. It uses the configured connection and checks the
+settlement ledger's identity and clock. Each policy separately identifies its covered
+chain. Programmatic submission uses a dedicated wallet file selected through
+`K0NGO_TEST_WALLET`. [Policy CLI connections and keys](off-chain/README.md)
 
-Signing requires a test wallet `MNEMONIC` in either mode. Demeter also requires a
-network-specific `DEMETER_API_KEY`. Supply credentials through the process environment
-or the ignored `off-chain/.env.local` file. Existing environment variables take
-precedence. [Off-chain configuration template](off-chain/.env.example)
+The scaffold's example Settings commands use `MNEMONIC` and default to
+`preview` when using a public provider. Demeter credentials may be supplied
+through the environment or the ignored `off-chain/.env.local` file.
+[Off-chain configuration template](off-chain/.env.example)
 
 ### Policy binding and Settings
 

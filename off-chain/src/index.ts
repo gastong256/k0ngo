@@ -11,3 +11,6 @@ export * from "./contract.js";
 export * from "./settings.js";
 export * from "./protocol.js";
 export * from "./preprod.js";
+export * from "./settlement-network.js";
+export * from "./transactions.js";
+export * from "./policy-files.js";

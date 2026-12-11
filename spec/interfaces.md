@@ -264,3 +264,20 @@ context, evidence and anchor. The contract has no independent source for
 those future values. The same fact may settle two independently funded
 policies in the same domain and authority class, each through its own burn,
 claim interval and tagged beneficiary payment.
+
+## Building and confirming a policy transaction
+
+The Mesh client takes an independently installed release and one provider for
+the complete operation. Its public API builds Offer, Accept, Cancel, Claim and
+Expire transactions using the locator seed and all expected terms. It checks
+the live state at the derived enterprise address. Funding additionally needs
+an on-demand registration reader on the covered lineage. The Node adapter
+brackets the pool query at one immutable point and checks its ancestry. The
+builder admits an observation within its two-minute build horizon.
+
+An unsigned expiry can be prepared for the first lawful interval. Signing and
+submission each check the selected chain and current slot again. The CLI
+verifies the confirmed fee, validity, canonical block membership and actual
+outputs. Local rehearsals select a specific Yaci reset independently of the v1
+deployment's preprod certificate domain. [Builder](../off-chain/src/transactions.ts)
+· [CLI usage](../off-chain/README.md)
