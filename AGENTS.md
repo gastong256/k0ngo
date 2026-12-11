@@ -103,3 +103,48 @@ Then run `/cardano-context` to persist Cardano directives into this project. (Ot
 - **`blueprint/plutus.json` is a build artifact**, not source. It won't exist until an on-chain build has run; regenerate it with `just build` rather than editing it by hand.
 - **Keep the interface contract intact.** If you add or swap a component, make it read/write the same `blueprint/` and `.env` keys — that's what keeps the stack composable without per-pair glue.
 - **Don't add a top-level `dev` target** or make one component import another's source. Cross-component coupling belongs in the contract, not the code.
+
+<!-- BEGIN K0NGO ENGINEERING -->
+## K0NGO engineering contract
+
+The existing scaffold conventions above remain applicable. For K0NGO, read
+`spec/k0ngo.md`, `spec/invariants.md`, and `spec/interfaces.md` before changing
+protocol behavior. Consult `docs/evidence.md` for the evidence boundary,
+`docs/security.md` for trust and threats, and `docs/engineering/WORKFLOW.md`
+for the development procedure. These documents describe intended behavior;
+the code and executed checks establish implementation status.
+
+- K=0 means no eligible leadership slots in the covered interval. Zero blocks
+  produced is not the covered event. Invalid or unavailable evidence never
+  becomes a positive claim.
+- Preserve fully funded obligations, per-policy one-time settlement, fixed
+  terms, canonical event-certificate binding and non-overlapping time windows.
+- Keep covered-chain identity separate from settlement-chain identity. The
+  final settlement target is preprod; do not infer it from the testnet bit.
+- Use the real blueprint/configuration interface. Keep the Settings component
+  correctly attributed and versions compatible. An administrator must not
+  gain access to active reserves or indefinitely block policy resolution.
+- Use integer lovelace and explicit serialization. Resolve open interface
+  decisions before parallel work depends on them.
+- Preserve unowned work and the original scaffold history. Scope each change,
+  test relevant properties and report commands actually executed. Do not
+  remove checks or downgrade failures merely to obtain a passing result.
+- Use `CARDANO_INIT_REQUIRE_DEVNET=1 just test` when a gate requires full
+  integration. The existing task owns the ephemeral devnet; run one devnet
+  integration at a time. A skipped test is not a verified integration.
+- Root `.env` is tracked public connection data. Credentials belong in the
+  ignored secret configuration; do not print them or authenticated URLs.
+- Consult Cardano Dev Skills and primary version-matched tool documentation.
+  Generic skill examples do not override the actual scaffold. In particular,
+  do not add Docker or start another Yaci instance solely because a generic
+  guide describes that distribution.
+- Prefer one integrating writer. Delegate independent exploration/review with
+  concise task context; cap at two concurrent subagents. Separate concurrent
+  writes into worktrees, with one owner for interfaces, dependencies and
+  integration. Worktrees do not isolate ports or Yaci user state.
+
+Local tooling may provide `.local/status.md`, `.local/context/`, project skills
+and agent configuration. Consult relevant local state when present, but keep
+public build/test commands independent of those optional files. A clean clone
+must remain understandable from the public specification and documentation.
+<!-- END K0NGO ENGINEERING -->

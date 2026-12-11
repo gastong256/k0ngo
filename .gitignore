@@ -23,3 +23,14 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# BEGIN K0NGO SECRET HYGIENE
+# Root .env remains tracked public connection configuration.
+# Private keys must never be used as production credentials in public fixtures.
+*.skey
+*.pem
+*.p12
+*.pfx
+/secrets/
+# Existing .env.local/off-chain/.env rules remain in force.
+# END K0NGO SECRET HYGIENE
