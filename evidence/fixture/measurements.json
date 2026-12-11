@@ -1,0 +1,64 @@
+{
+  "arch": "x86_64",
+  "cases": {
+    "large": {
+      "bytes": 52840,
+      "generate": {
+        "cpuSeconds": 0.066992,
+        "maxRssKiB": 19984,
+        "wallSeconds": 0.091447
+      },
+      "slots": 600,
+      "verify": {
+        "cpuSeconds": 0.054672,
+        "maxRssKiB": 19984,
+        "wallSeconds": 0.054856
+      },
+      "winners": 124
+    },
+    "scaling": {
+      "bytes": 38016040,
+      "cpuSeconds": 80.579332,
+      "distinctSlots": 432000,
+      "generateSeconds": 41.558945767,
+      "maxRssKiB": 19984,
+      "verifySeconds": 34.897181354,
+      "wallSeconds": 76.464462,
+      "workload": "fixed-nonce scaling only"
+    },
+    "small": {
+      "bytes": 52840,
+      "generate": {
+        "cpuSeconds": 0.06654,
+        "maxRssKiB": 19984,
+        "wallSeconds": 0.06357
+      },
+      "slots": 600,
+      "verify": {
+        "cpuSeconds": 0.053863,
+        "maxRssKiB": 19984,
+        "wallSeconds": 0.053261
+      },
+      "winners": 0
+    }
+  },
+  "cpu": "12th Gen Intel(R) Core(TM) i5-12600K",
+  "go": "go version go1.27.4 linux/amd64",
+  "search": [
+    {
+      "epoch": 3,
+      "large": 135,
+      "small": 1
+    },
+    {
+      "epoch": 4,
+      "large": 113,
+      "small": 1
+    },
+    {
+      "epoch": 5,
+      "large": 124,
+      "small": 0
+    }
+  ]
+}

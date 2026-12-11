@@ -1,0 +1,37 @@
+{
+  "activeSlotsCoeff": [
+    1,
+    5
+  ],
+  "endExclusive": 3600,
+  "epoch": 5,
+  "epochLength": 600,
+  "epochNonce": "c0109a902b05bceb46a001e5a480f3e049832ef0e81495ea8819b8bbbaea639b",
+  "era": "Conway",
+  "firstSlot": 3000,
+  "genesis": {
+    "alonzo": "d9cb5f26ffb1f9d9cd16bb2921bb959ac405ded4dd338f11b21032378531a5bc",
+    "byron": "ff35650c55a1d7c24d30c8c7cba44b55b34d55a4ac6a8efc90a6eb0dac7d1021",
+    "conway": "c479b2b22494ab6a9392d9ec6e87b8d316c4ae105ad8f09200e186ecaae1f5ec",
+    "dijkstra": "1b3f1bbf2a05d0565d7b3410389c16b00179540d834b5dfd4c3dad528de6ffda",
+    "shelley": "7f3d02b07db602fa2bc145cc6d4493d11c8d00d49a13d550a0d2cc1f4edabceb"
+  },
+  "networkMagic": 731001,
+  "observationSha256": "40259370028d20dfdc008c0af93b9370b272fdb8fe392a969e73099fafddfd4c",
+  "pointBlock": 546,
+  "pointHash": "b1f05303ce3a8f3acfc86a4173481a69275fa42af275e3b4f52b3e68f486159b",
+  "pointSlot": 3058,
+  "poolId": "cbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be",
+  "poolStake": 450000000000,
+  "profile": "k0ngo-native-conway-v1",
+  "protocolMajor": 10,
+  "protocolMinor": 0,
+  "registeredVrfHash": "b4985a7ef66ab2fbe586bcabec3cb3c9a2f0dae98f1151aee0c9f813bb2b495d",
+  "resetId": "4e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d2",
+  "securityParam": 6,
+  "slotLengthMs": 100,
+  "snapshot": "Set",
+  "systemStartMs": 1796997021000,
+  "totalActiveStake": 450164367235411,
+  "vrfPublicKey": "c7bf619369df6ba350b2131c62715f9718acac2b19351eaac2f9e74fb0d91632"
+}

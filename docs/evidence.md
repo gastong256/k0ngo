@@ -1,12 +1,12 @@
 # Native leadership evidence
 
-**Gate R status: NOT RUN.** No native zero-slot dataset, successful verifier benchmark or completed K0NGO claim is asserted here.
+**Gate R passed for the controlled Conway profile.** Epoch 5 yielded zero and 124 eligible slots for two positive-stake pools. The public replay uses a historical test-only authority pin. [Feasibility report](praos-feasibility.md) · [Evidence component](../evidence/Justfile)
 
 ## Claim to establish
 
 For an identified pool and complete epoch on the declared chain, every leadership evaluation is valid and none grants eligibility. Observed absence of blocks cannot establish this claim.
 
-The pipeline authenticates historical context, generates proofs locally, verifies the complete interval off-chain and obtains an authorized attestor's signature. Public evidence allows independent checking but does not remove trust in that signer.
+The feasibility harness authenticates historical context, generates proofs locally and verifies the complete interval off-chain. The planned certificate pipeline adds the authorized attestor’s signature. Public evidence permits independent checking of the signer’s decision.
 
 ## Acceptance procedure
 

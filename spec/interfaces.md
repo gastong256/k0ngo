@@ -1,6 +1,6 @@
 # Interface contract
 
-**Status:** semantic decisions established; wire format and native cryptographic parameters remain OPEN. This file is not an executable ABI.
+**Status:** the semantic decisions below guide the pilot. The feasibility harness pins the native parameters for one controlled Conway profile. The policy and event-certificate wire formats remain open. [Native profile](../docs/praos-feasibility.md)
 
 ## Policy state
 
