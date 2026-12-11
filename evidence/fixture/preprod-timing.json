@@ -1,0 +1,108 @@
+{
+  "source": "https://preprod.koios.rest/api/v1/",
+  "genesis": {
+    "networkmagic": "1",
+    "systemstart": 1654041600,
+    "slotlength": "1",
+    "activeslotcoeff": "0.05",
+    "securityparam": "2160"
+  },
+  "checkpoint": {
+    "height": 46,
+    "slot": 86400,
+    "hash": "c971bfb21d2732457f9febf79d9b02b20b9a3bef12c561a78b818bcb8b35a574",
+    "parent": "45899e8002b27df291e09188bfe3aeb5397ac03546a7d0ead93aa2500860f1af"
+  },
+  "depthSample": [
+    {
+      "height": 5509601,
+      "slot": 141152097,
+      "hash": "5197e63482c00e0b2574f7b0548e5e164d9274f36953900ae1edb37417a4bc8d",
+      "parent": "8b1e34b6c7e56ade37fa49c7795c94f3fc8cca3e9d548f65d8b715f4fa1bd7a4"
+    },
+    {
+      "height": 5509607,
+      "slot": 141152302,
+      "hash": "7d2683b130be5030d2ef987c3e8236d2efc779150a68dc6b3408674b9ca8ce07",
+      "parent": "96988ec0725265f588c3b400ef61e5f78618202e2cc9dd94c7d109d6ba3fd602"
+    },
+    {
+      "height": 5511761,
+      "slot": 141201481,
+      "hash": "408daea17b77e2d51e886b108390612d5af4702fd42ba0d0b381f9cabb39cd67",
+      "parent": "c8d4a995f66725fd9a2a087bda488e8644aac234c4d72577ce0307985a46a61c"
+    },
+    {
+      "height": 5511767,
+      "slot": 141201768,
+      "hash": "b7e9f51e23951a859f9f6ed40aa8c19e843f8fadace53c274abf5c731febef59",
+      "parent": "5d458610e03f892e7133fcb97e4c24474ea7b9f6431a75d4e539005154bab4cd"
+    },
+    {
+      "height": 5513921,
+      "slot": 141251737,
+      "hash": "9d8a6d46b89f32917ba3a891a8f3d5585eb78770ad4a7ad4d6eeb319c2f2c348",
+      "parent": "0eec3c294fce71567366bc699d53fba5c140e17d2ce14ad3c94a401ec34c06e5"
+    },
+    {
+      "height": 5513927,
+      "slot": 141251840,
+      "hash": "38c475abc95293709f4ce2b64a411f09f86efe400273bc39ac178e697d2bfb22",
+      "parent": "d44c362fb76a0a8c3b059a60384f955ca19b9ecde631cb958a6fbc8e3ceb3245"
+    },
+    {
+      "height": 5516081,
+      "slot": 141297952,
+      "hash": "12db7d0df6f86d121ba92aad0d1fa5b9c3f09832ac008c4a2cd436483b870829",
+      "parent": "64b26e36f53738252a9cfeabd57d8b044f9ff131e39dec1779b5f6b5eafe733a"
+    },
+    {
+      "height": 5516087,
+      "slot": 141298128,
+      "hash": "055b6a47a1f474a7d50f884a69ef1b2733e3a77a779828802c1f628295a6d835",
+      "parent": "3ac2565c39d68ae447576fb6a26ab42640271b74578f160e91e62fa43609480d"
+    },
+    {
+      "height": 5518241,
+      "slot": 141346287,
+      "hash": "97e1cef58fe8d40c0deea6805aad6464febd94676487a7bc9aa452f9c7bc722f",
+      "parent": "c36e4e2e65895f30f728acbfc078ebdfdd0c192ca7c543a155169500028afd9f"
+    }
+  ],
+  "probe": {
+    "selectedMs": 1797029503146,
+    "cutoffSlot": 141346306,
+    "pollStartedMs": 1797029518831,
+    "reads": [
+      {
+        "startMs": 1797029518831,
+        "endMs": 1797029519846,
+        "found": false
+      },
+      {
+        "startMs": 1797029522846,
+        "endMs": 1797029523839,
+        "found": false
+      },
+      {
+        "startMs": 1797029526839,
+        "endMs": 1797029527842,
+        "found": true
+      }
+    ],
+    "block": {
+      "height": 5518242,
+      "slot": 141346324,
+      "hash": "3dd6e2b5bcedf26c7431030389388c53e8955cc5c252ae5da1567d7703ba682c",
+      "parent": "97e1cef58fe8d40c0deea6805aad6464febd94676487a7bc9aa452f9c7bc722f"
+    },
+    "parent": {
+      "height": 5518241,
+      "slot": 141346287,
+      "hash": "97e1cef58fe8d40c0deea6805aad6464febd94676487a7bc9aa452f9c7bc722f",
+      "parent": "c36e4e2e65895f30f728acbfc078ebdfdd0c192ca7c543a155169500028afd9f"
+    },
+    "checkedMs": 1797029528879
+  },
+  "asOfMs": 1797029528879
+}

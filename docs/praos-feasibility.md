@@ -1,14 +1,16 @@
 # Native Praos feasibility
 
-**Gate R passed for the controlled chain `k0ngo-native-conway`.** In epoch 5, the small pool had zero eligible slots and the large pool had 124. Both scans verified every slot in `[3000, 3600)`. The covered chain uses magic 731001. Preprod is the intended settlement chain. This run was a retrospective selection with disposable keys. [Captured observation and both reference schedules](../evidence/fixture/observation.json)
+**Gate R passed for the controlled chain `k0ngo-native-conway`, magic 731001.** The original retrospective epoch 5 gave K=0 and K=124 over `[3000, 3600)`. A different incarnation used for two prospective Yaci purchases gave K=0 and K=112 over the same slot range. Reopening a copy of its validated database reproduced both complete proof streams byte for byte and both Haskell schedules. Preprod is the public settlement target and the entropy source for both proposed deployments. [Original observation](../evidence/fixture/observation.json) · [Yaci purchase and native records](../evidence/fixture/financial/measurements.json)
 
 | Gate | Executed evidence |
 | --- | --- |
 | R_NATIVE | The pure-Go verifier matched both Haskell CLI slot sets. At immutable slot 3058 it matched the node's 80-byte proof and 64-byte output exactly. Tests exercise both sides of integer decision boundaries. |
 | R_CONTEXT | A private local node authenticated the epoch nonce, era and active distribution. Both pools' VRF key hashes and integer stake matched their historical Set entries at the same immutable point. |
 | R_COVERAGE | The verifier consumed 600 ordered records per pool and checked EOF. Removal, duplication, reordering, tampering, wrong context and a malformed suffix after a winning slot all failed closed. |
-| R_TIMING | The late epoch-4 forecast matched the definitive epoch-5 nonce, stake snapshot and both schedules. Covered-node slot queries and published preprod block times checked the UTC conversion. The prospective cutoff is conditional. The external entropy procedure below remains unexecuted. |
+| R_TIMING | The late epoch-4 forecast matched the definitive epoch-5 nonce, stake and schedules. A fresh probe preselected a future preprod slot, then verified native inclusion of the selected block hash and an E−2 descendant with 36.3 seconds to spare. |
 | R_REPRODUCTION | The public fixture supports keyless replay. The live recipe builds a fresh native chain and compares both pools with its own independent oracle. A separate measured run exercised 432,000 distinct slot inputs. |
+
+Revision `8634025a0bde99ef2af6813f59f665ef148f26f5` contains the original native vectors. Its clean live reproduction generated a new reset with K=0 and K=134 in epoch 3. This revalidation reuses that regeneration and the scaling measurement, and exercises the current parser against the saved vectors.
 
 ## Reproduce
 
@@ -17,6 +19,9 @@ Use Linux, Python 3.11 or newer, `just`, and Go 1.26.11 or newer. The measuremen
 ```sh
 just test-evidence                  # build and replay the public native vectors
 just -f evidence/Justfile live      # generate fresh keys, context, proofs and measurements
+just -f evidence/Justfile timing-plan     # replay observed depths and the deadline calculation
+just -f evidence/Justfile sample-preprod  # measure fresh public block intervals and HTTP visibility
+just -f evidence/Justfile probe-anchor    # time one native inclusion of a future preprod hash
 ```
 
 The live command uses a private temporary directory, loopback, an ephemeral port and an empty peer list. Run one devnet at a time. Public output goes into a fresh directory under `evidence/build/runs/`. An optional argument names a new destination. Keys and DB are temporary. The bounded search tries epochs 3 through 6 on one chain. For the committed sample the small pool won once in each of epochs 3 and 4. An unsuccessful search exits without publishing a gate result. [Capture](../evidence/capture.py) · [Native node setup](../evidence/network.py)
@@ -50,9 +55,61 @@ The pilot rule subtracts two full covered epochs from the freeze. This allows fo
 
 The covered clock is `systemStartMs + slot × 100` for this genesis. Preprod reached Shelley at slot 86,400 and POSIX ms 1,655,769,600,000. On its observed one-second segment, the exclusive settlement upper slot is `86400 + floor((cutoffMs − 1655769600000) / 1000)`. The example gives `invalid_hereafter = 141313989`. An upper bound on the whole finite transaction validity interval enforces the time limit. A later builder must check preprod genesis identity and the applicable era history against its provider and allow for submission and confirmation time. The preprod block at absolute slot 140999982 independently matched POSIX second 1796683182. [Timing calculation](../evidence/timing.py) · [Preprod sources](sources.md#stage-01-native-references)
 
-**Prospective run.** Choose a sufficiently distant registered pool/epoch, record the covered-chain incarnation and immutable checkpoint externally, and confirm the funded acceptance on preprod within the cutoff. The single fixture operator holds all producer keys and can simulate or restart an empty chain. Elapsed wall time alone cannot demonstrate an unpredictable draw to that operator.
+For a prospective run, precommit the registered pools, epoch, reset, immutable checkpoint, authority, clocks and future selection rule before reading any schedules. Confirm each purchase on its settlement ledger before the exclusive cutoff T. Select the first canonical preprod block at or after `preprod_upper_slot(T) + 1`. Its canonical parent must precede that slot. Include its raw hash at metadata label 1261456967 in a native E−2 transaction and verify a later E−2 header and both epoch transitions on that lineage. On the supported whole-second clock E−2 spans T+12 to T+72 s, E−1 begins at T+72 s, the candidate freezes at T+120 s, and E spans T+132 to T+192 s. Capture the immutable point and effective Set inside E. Retain the database, frozen pins and proofs through issuance. [Clock derivation](../evidence/timing.py) · [Native history checks](../evidence/covered.py)
 
-For a single-operator demonstration, precommit a rule selecting the first canonical preprod block at or after a designated slot strictly after the purchase cutoff and confirmed acceptance. Put that future block's hash in an ordinary native covered-chain transaction during E−2. Require a later descendant in E−2 so the last header's predecessor commits to the inclusion. For this profile E−2 ends 72 seconds after the cutoff. Include the designated block when observed, then verify the eventual preprod ancestry through acceptance and that block, the covered-chain inclusion and both epoch transitions before attestation. An unavailable, late or rolled-back anchor leaves the event inconclusive. This procedure depends on preprod contributing entropy unavailable to the buyer and controller at acceptance. The controller retains post-reveal withholding, fork selection and grinding power. The historical captures exercise native evidence and timing. Prospective acceptance, this cross-chain inclusion and financial settlement remain unexecuted.
+The operator can explore schedules as soon as it learns the external hash, possibly before the index reports it. Acceptance depends on that value being unavailable to the buyer and controller beforehand. The chosen canonical schedule becomes calculable from the effective stake and frozen nonce inputs. The exact first private calculation is unobservable. Withholding, alternative forks and post-reveal grinding remain possible. Waiting for descendants verifies the chosen anchor’s continued membership and adds no secrecy.
+
+## Measured chronology
+
+All times below are UTC on December 11, 2026. Each column describes a different controlled reset. The second used one precommitted anchor, one disposable native network and no policy.
+
+| Milestone | Archived epoch 5, Yaci purchases | Fresh epoch 3 timing probe |
+| --- | --- | --- |
+| Confirmed small / large purchases, by Yaci block time | 20:05:26 / 20:05:30 | No purchase |
+| Exclusive cutoff | 20:08:05 | 22:55:50 |
+| First qualifying preprod block, by slot clock | 20:08:08, height 5,517,770 | 22:56:20, height 5,518,252 |
+| First positive index response / parent checked | Acquisition timestamps unavailable | 22:56:23.680 / 22:56:24.811 |
+| Metadata build, sign and submit call | Host timestamps unavailable | 22:56:24.811–22:56:25.070 |
+| Native inclusion / next header | Slots 1864 / 1868 at 20:08:23.4 / 23.8 | Slots 834 / 837 at 22:56:25.4 / 25.7 |
+| E−2 ends / candidate freezes | 20:09:17 / 20:10:05 | 22:57:02 / 22:57:50 |
+| E begins / ends | 20:10:17 / 20:11:17 | 22:58:02 / 22:59:02 |
+| Anchor stability | Sixth successor at 20:10:30. V1 required 2,160. | Canonical pair rechecked after both native transitions. Depth waiting was outside the probe. |
+| Certificate, zero payout, positive expiry | All three absent. V1 expiry was first legal Dec 13 at 20:11:17. | No financial operation |
+
+The fresh parent check took 1.131 s after the positive response. The native submission call took 0.259 s. At the subsequent covered header, 36.3 s remained for the required E−2 link. The archived run left 53.2 s. The probe reserves 12 s before beginning submission and verifies both actual headers afterward. A slow provider, missing block, late descendant or rollback can exhaust this window. Record the inconclusive event and preserve its terms. [Timed probe](../evidence/fixture/anchor-timing.json) · [Archived immutable observation](../evidence/fixture/financial/small/observation.json)
+
+## Settlement profiles and time budget
+
+For **new deployments**, use six canonical preprod successors and a 15-minute post-epoch claim window for isolated Yaci integration. Use **2,160 successors and 24 hours** for the public preprod pilot. Both use the real preprod genesis with security parameter 2,160. Six successors deliberately accept more rollback risk for disposable local settlement. Each deployment needs its own authenticated domain, Settings and authority. V1 promises retain their original 48 hours. The new profiles require a versioned interface before funding. [Profile decision](../spec/k0ngo.md#prospective-deployment-profiles) · [Chain authentication](evidence.md#prospective-chain-authentication)
+
+Four adjacent preprod height ranges ending at block 5,518,241 took **49,384, 50,256, 46,215 and 48,335 s** for 2,160 successors. The first six in each took **205, 287, 103 and 176 s**. These use canonical height lookups on a trusted public index and its checked one-second clock. The ideal 20 s per block at genesis `f=0.05` gives 12 hours for 2,160. Operators should budget against observed production and still wait for the actual block count. [Recorded preprod points and HTTP timings](../evidence/fixture/preprod-timing.json) · [Genesis and block sources](sources.md#prospective-timing-observations)
+
+| Budget from T, conservatively charging the full 72 s through the exclusive E−2 end | Local integration | Public preprod |
+| --- | ---: | ---: |
+| Allowance for depth, accrued alongside the native collection | 7 min | 18 h |
+| Post-epoch proof replay / certification allowances | 90 s / 60 s | 15 min / 15 min |
+| Confirmation and retry budget for each terminal transaction | 6 min | 1 h |
+| Estimated latest claim confirmation / first admissible expiry | T+15 min 12 s / T+18 min 12 s | T+19 h 16 min 12 s / T+24 h 3 min 12 s |
+| Remaining claim margin in this estimate | 3 min | 4 h 47 min |
+
+The local depth allowance rounds the slowest observed six-block interval up to a minute and adds two minutes. The public allowance rounds the slowest 2,160-block interval up to an hour and adds four hours. Both estimate certification after the later of native readiness and observed stability. Stage 04 measured about 0.12 s to prove and 0.11 s to verify each short epoch. The existing builder allows 180 s for a confirmation lookup. The local budget allows two attempts, with a fresh state read before retrying. Starting from native genesis, a single local epoch-5 attempt with the two preselected pools budgets 27 minutes through confirmed expiry. Success still requires a real zero and a real positive case. Retain the chosen draw. [Native measurements](../evidence/fixture/pipeline/measurements.json) · [Confirmation implementation](../off-chain/src/transactions.ts)
+
+### Public critical path
+
+The 440 s native collector and its 240 s epoch waits cover short local captures. The revised collector needs bounded wakeups for the longer public lead time and durable storage of the frozen point across the depth wait. Stage 02 freezes the two domains and clocks, stage 03 enforces their windows, and stage 04 implements the distinct history reads. Stages 05 and 09 must each confirm a genuine zero payout and positive expiry on their respective settlement ledgers.
+
+At the December 11 22:52:09 UTC sample, the planning deadline was **December 13 at 18:00 UTC**. Allow 4 h for stages 02–05, 2 h for independent review and fixes, 3 h for frontend and readiness, and 1 h for provider, funded test wallet, release preparation and contingency. These ten hours are engineering estimates. For the public run, select one new epoch 32 and both registered pools before observing their schedules. Its native genesis leaves 29 min 48 s until T. Use the first 15 min to record the checkpoint, activate the authenticated deployment and issue offers. Target both confirmed purchases at least five minutes before T. [Official deadline](https://alwaystrue.io/terms-hackathon) · [Reproducible calculator](../evidence/timing_study.py)
+
+| UTC milestone | Earliest under these allowances | Latest allowing 3 h after expiry confirmation for review, packaging and submission |
+| --- | --- | --- |
+| Native genesis | Dec 12 08:53 | Dec 12 13:27 |
+| Target purchase confirmations | Dec 12 09:08–09:17:48 | Dec 12 13:42–13:51:48 |
+| Exclusive cutoff | Dec 12 09:22:48 | Dec 12 13:56:48 |
+| E ends and claim opens | Dec 12 09:26 | Dec 12 14:00 |
+| Depth / certification / confirmed claim budget | Dec 13 03:24 / 03:39 / 04:39 | Dec 13 07:58 / 08:13 / 09:13 |
+| First expiry / confirmed return budget | Dec 13 09:26 / 10:26 | Dec 13 14:00 / 15:00 |
+
+This leaves **4 h 34 min** of schedule margin at the sample time. The latest start for the full ten-hour preparation is Dec 12 03:27 UTC. Even an immediate new v1 purchase would expire after the deadline. Recompute with `timing-plan --as-of <UTC>`. Slower production, an unready wallet/provider, review findings, a missed inclusion or an unfavorable draw can still prevent completion. If frontend work consumes the public purchase window, the bounded alternative needs separate authorization after a reviewed core, funded dedicated wallets, authenticated deployment and working history/submission access are ready. Start the new purchase, future-anchor inclusion and epoch freeze under that authorization while frontend work continues, then wait for actual depth and both confirmations. Otherwise report the results achieved by the deadline and finish the public run later. The archived epoch is closed.
 
 ## Measurements
 

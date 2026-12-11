@@ -20,7 +20,7 @@ integer lovelace. They carry no calibrated fair-price or demand claim.
 
 The provider can withdraw an unaccepted offer with its signature. Acceptance
 locks the reserve through the claim interval. Anyone can present a qualifying
-event certificate and pay the fixed beneficiary during the 48-hour claim
+event certificate and pay the fixed beneficiary during v1’s 48-hour claim
 interval following the covered epoch. Once the interval ends, anyone can
 return the unused reserve to the provider. The state token is burned in
 either case. The settlement transaction funds its own fees and any necessary
@@ -34,6 +34,24 @@ A named buyer unable to obtain them bears that availability risk. The attestor
 independently obtains chain context and certifies the same reusable fact
 for all compatible policies. A copied certificate never confers a right to
 redirect another policy's reserve.
+
+## Prospective deployment profiles
+
+The stage 01 feasibility decision selects two profiles for **new versioned
+policies**. Both cover the same native Conway profile and use a designated
+future canonical preprod block for external entropy. The settlement ledger
+authenticates the purchase, carries the reserve and confirms its release.
+
+| Deployment | Settlement ledger | Required successors of the preprod entropy block | Claim window from covered epoch end |
+| --- | --- | ---: | ---: |
+| Isolated integration | The identified Yaci genesis and reset | 6 | 15 minutes |
+| Public pilot | Canonical preprod | 2,160 | 24 hours |
+
+Bind each profile, its chain identities, cutoff/anchor rules and dedicated
+1/1 authority to the authenticated deployment and certificate domain. A buyer
+cannot select a weaker profile. Existing v1 policies keep their issued terms.
+Stage 02 owns the revised encoding. The current v1 verifier requires a preprod
+purchase and the current contract uses the v1 window. [Measured timing and assumptions](../docs/praos-feasibility.md#settlement-profiles-and-time-budget)
 
 ## Risk retained by the pilot
 

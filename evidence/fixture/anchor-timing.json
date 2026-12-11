@@ -1,0 +1,120 @@
+{
+  "coveredChain": "k0ngo-native-conway",
+  "entropyChain": "preprod",
+  "epoch": 3,
+  "systemStartMs": 1797029702000,
+  "coveredReset": "9b6934d42e933de497cbc3e8db547ebb5ddb9ceb08a6afd896afda865f335189",
+  "timing": {
+    "firstSlot": 1800,
+    "windowSlots": 120,
+    "freezeSlot": 1680,
+    "cutoffSlot": 480,
+    "cutoffPosixMs": 1797029750000,
+    "latestPreprodInvalidHereafter": 141346550
+  },
+  "probe": {
+    "selectedMs": 1797029705846,
+    "cutoffSlot": 141346550,
+    "pollStartedMs": 1797029765416,
+    "reads": [
+      {
+        "startMs": 1797029765416,
+        "endMs": 1797029766432,
+        "found": false
+      },
+      {
+        "startMs": 1797029769432,
+        "endMs": 1797029770369,
+        "found": false
+      },
+      {
+        "startMs": 1797029773369,
+        "endMs": 1797029774610,
+        "found": false
+      },
+      {
+        "startMs": 1797029778453,
+        "endMs": 1797029779510,
+        "found": false
+      },
+      {
+        "startMs": 1797029782510,
+        "endMs": 1797029783680,
+        "found": true
+      }
+    ],
+    "block": {
+      "height": 5518252,
+      "slot": 141346580,
+      "hash": "6f66cd0c06d0efbc14b82cb09de2af44c2425e6d2493907dd1971d6a6e682ee6",
+      "parent": "c050c6bbd820f949bce7fd06672c6a4dda432d6cfd2d0f64d80e729805489b25"
+    },
+    "parent": {
+      "height": 5518251,
+      "slot": 141346541,
+      "hash": "c050c6bbd820f949bce7fd06672c6a4dda432d6cfd2d0f64d80e729805489b25",
+      "parent": "ba97be43ce0fe565b916e29196ab1583199cf82dec41ffcb11c3756d0847ea6f"
+    },
+    "checkedMs": 1797029784811
+  },
+  "submissionStartedMs": 1797029784811,
+  "submissionReturnedMs": 1797029785070,
+  "coveredHistory": {
+    "boot": {
+      "slot": 6,
+      "height": 0,
+      "hash": "27733a14fc5591b8bf9ff9596961d3b85b626041a6afc8308c9703cf02751da0",
+      "parent": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "checkpoint": {
+      "slot": 6,
+      "height": 0,
+      "hash": "27733a14fc5591b8bf9ff9596961d3b85b626041a6afc8308c9703cf02751da0",
+      "parent": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "inclusionTx": "c1cc2e21b32d211018915bc680513d4180fdaaedbc53a65589124ce25cbe5146",
+    "anchorHash": "6f66cd0c06d0efbc14b82cb09de2af44c2425e6d2493907dd1971d6a6e682ee6",
+    "inclusion": {
+      "slot": 834,
+      "height": 157,
+      "hash": "d0d2a029fa67f2a50f7b04af5cea404faf41d31e61dd5141831db25c0e42d040",
+      "parent": "b1e2b1910edeb05ddd9c2949e4c928523c4fae9ce8943836cd90a93068b15c63"
+    },
+    "descendant": {
+      "slot": 837,
+      "height": 158,
+      "hash": "a07e92384da28ef50531b7d224ff8d0f5567898ba3277e07ac344dfb96949470",
+      "parent": "d0d2a029fa67f2a50f7b04af5cea404faf41d31e61dd5141831db25c0e42d040"
+    },
+    "lastE2": {
+      "slot": 1198,
+      "height": 223,
+      "hash": "050410e23b00c74cd54e6c3db4e6066ee71d8de144b21719d1583776e620cf84",
+      "parent": "913c943c13924bc1b19a6a12787266e44d72e4592b44b4b539cd938d75c3c427"
+    },
+    "firstE1": {
+      "slot": 1200,
+      "height": 224,
+      "hash": "c12ed7b6a9faa2003bf2ea949b2719ce6ac778e6e45f3b27cf5eab20f45727b9",
+      "parent": "050410e23b00c74cd54e6c3db4e6066ee71d8de144b21719d1583776e620cf84"
+    },
+    "lastE1": {
+      "slot": 1795,
+      "height": 347,
+      "hash": "31a24c859ffb9d920a953600451c666f920a32defe887d56423aa4044c0e8cf2",
+      "parent": "a0872838dee13bbb2b499163cf7b4aaca8186a26cfc804a42da1ced1179c6a75"
+    },
+    "firstE": {
+      "slot": 1804,
+      "height": 348,
+      "hash": "a3d977af60cc818c663039db55c820c5e844fbc996d62079bfe6f3b3eb3e38a5",
+      "parent": "31a24c859ffb9d920a953600451c666f920a32defe887d56423aa4044c0e8cf2"
+    },
+    "point": {
+      "slot": 1840,
+      "height": 355,
+      "hash": "cfc91bd46838d1bf4404696b0cc2ebe22424210f629daa37a643e22aaf5b73eb",
+      "parent": "89f1e88c60fd108f52a48e2f2fe6e2c6c2a30b32cb328060b4561a868ca098ef"
+    }
+  }
+}

@@ -24,6 +24,46 @@ A controlled devnet is acceptable for experimentation only when its actual nativ
 
 If any required condition is missing, the gate remains BLOCKED or NOT RUN. Synthetic fixtures may support financial tests without passing this gate.
 
+## Prospective chain authentication
+
+| Role | Trusted observation and required binding for a new deployment |
+| --- | --- |
+| Covered chain | The operator’s pinned Conway node validates genesis and the externally recorded immutable checkpoint on the named reset. At one immutable point in E it supplies nonce, Set, denominator, effective VRF key, era and slot clock. Check native metadata, the later E−2 header and both epoch transitions on that lineage. |
+| Settlement | A single trusted connection supplies the genesis, era clock, tip, canonical purchase block, transaction membership, finite validity interval and actual Active output derived from the authenticated deployment and seed. Check that the entire interval fits before the cutoff and recheck inclusion before signing. For Yaci pin the actual Shelley genesis digest, magic 42, system start, slot length and canonical block-one hash before funding. A reset requires a new deployment. For preprod use the published genesis, magic 1 and the Shelley checkpoint at slot 86400. |
+| Entropy | The authorized preprod reader authenticates the same preprod genesis, clock and checkpoint for both profiles. Select the first block at or after the deployment-derived cutoff’s preprod slot plus one. Verify the canonical block at its height and its parent’s hash, height and slot. Recheck canonicality and the profile’s actual successor count before certification. |
+
+Map the covered cutoff to the greatest settlement slot boundary at or before
+it, and epoch end to the least boundary at or after it. Both supported settlement
+clocks currently have one-second slots. Yaci counts from its verified local
+system start. Preprod counts from its Shelley segment. The entropy selector
+always uses the **preprod** slot mapping, including for a Yaci purchase.
+Compare the Yaci purchase and preprod reveal by authenticated UTC times.
+Prove ancestry separately on each ledger. When both roles use preprod,
+also verify the purchase block’s ancestry through the anchor. A clock, era,
+reset, ancestry or source disagreement leaves the event inconclusive.
+For a new local sale the verifier must actually see the canonical Active
+output before cutoff and retain its receipt time, transaction, block and
+reset for later rechecking. A controller can backdate or restart Yaci.
+An archived block’s assigned slot does not timestamp the verifier’s first read.
+
+In the archived local run the Yaci cutoff was slot 2307 and the corresponding
+preprod cutoff was 141336485. The archive pins Yaci block one
+`8e42fc33ec03ce52bdf6ee5781844f3f2d9faa95eea8d4a40f1cda7b992ec4f1`.
+The two purchase slot/time pairs place slot zero at 19:29:38 UTC. Its original
+raw Yaci genesis digest is unavailable. A later controls reset had slot zero
+at 19:49:30, Shelley digest `78d59530f2fda4744935aafcc3d92bebf84874aad71a79460bfe58b6f18687ee`
+and immutable block one `0ac2aea6a3ac11b889496a35e9d4c04c4c6136cef6be9b8690b403c0faa7a94e`.
+The archived v1 manifest pairs Yaci settlement with a preprod deployment
+genesis. It records the failed issuance. Revised admission must reject that
+pair before funding. A claimant’s receipt alone cannot authenticate the purchase.
+[Archived release](../evidence/fixture/financial/release.json) · [Confirmed receipts](../evidence/fixture/financial/measurements.json)
+
+The six-successor local and 2,160-successor public policies both authenticate
+preprod’s genesis security parameter as 2,160. Use separate attestor keys
+and versioned domains. A local certificate must fail on every preprod profile.
+The current CLI implements v1. The versioned profiles, ledger-specific readers
+and funded exercises are subsequent stages. [Profile decision](../spec/k0ngo.md#prospective-deployment-profiles) · [Timing budget](praos-feasibility.md#settlement-profiles-and-time-budget)
+
 ## V1 certificate boundary
 
 The reusable v1 fact commits to the deployment, preprod genesis, controlled

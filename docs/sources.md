@@ -33,3 +33,17 @@ The controlled chain uses the Linux binaries packaged with cardano-node 11.0.1. 
 | What runs outside the Haskell node? | [gouroboros v0.225.4 pure-Go VRF](https://github.com/blinklabs-io/gouroboros/blob/b2d64a7c4a5a892371878ee0bf08f2018b5f4fb8/vrf/vrf.go) and [E34 predicate](https://github.com/blinklabs-io/gouroboros/blob/b2d64a7c4a5a892371878ee0bf08f2018b5f4fb8/consensus/eligibility.go) |
 | Which additional boundary values can be replayed? | [Consecutive uint256 vectors from a pinned Haskell ledger-core 1.21.0.0 oracle](https://github.com/AndrewWestberg/jormanager/blob/fb09aa59cbcbac215b89308a50691343bff8e56b/src/test/resources/leaderlog/node-vectors.tsv#L282). The live schedule comparison uses the libraries in node 11.0.1. |
 | Which clock does preprod use? | [Official preprod configuration](https://book.world.dev.cardano.org/environments/preprod/config.json), [Shelley genesis](https://book.world.dev.cardano.org/environments/preprod/shelley-genesis.json), [epoch 4 first slot](https://preprod.koios.rest/api/v1/blocks?abs_slot=eq.86400&select=abs_slot,epoch_no,hash,block_time) and [epoch 330 clock cross-check](https://preprod.koios.rest/api/v1/blocks?abs_slot=eq.140999982&select=abs_slot,epoch_no,hash,block_time) |
+
+### Prospective timing observations
+
+The December 11 study checked the hosted preprod index against the canonical
+Shelley checkpoint, slot clock and genesis parameters. The recorded block
+heights and slots reproduce elapsed time across four 2,160-successor spans.
+The prospective HTTP timestamps measure when this reader received an answer.
+The native node’s validated database supplies the covered inclusion and descendant.
+[Preprod genesis](https://book.world.dev.cardano.org/environments/preprod/shelley-genesis.json) · [Sampled preprod heights](https://preprod.koios.rest/api/v1/blocks?block_height=in.(5509601,5509607,5511761,5511767,5513921,5513927,5516081,5516087,5518241)&select=block_height,abs_slot,block_time,hash,parent_hash) · [Timing probe’s designated block](https://preprod.koios.rest/api/v1/blocks?block_height=eq.5518252&select=block_height,abs_slot,block_time,hash,parent_hash)
+
+The original Yaci draw used a different block and checkpoint from the timing
+probe. Its sixth public successor occurred 142 seconds after its entropy block.
+The critical path uses the event’s published December 13 18:00 UTC deadline.
+[Historical anchor and sixth successor](https://preprod.koios.rest/api/v1/blocks?block_height=in.(5517770,5517776)&select=block_height,abs_slot,block_time,hash) · [Official event rules, section 2](https://alwaystrue.io/terms-hackathon)

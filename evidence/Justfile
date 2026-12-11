@@ -4,12 +4,24 @@ build:
 
 test: build
     go test -mod=readonly -count=1 -v ./...
-    python3 -m unittest -v test_gate test_pipeline
+    python3 -m unittest -v test_gate test_pipeline test_timing_study
 
 # The release-matched cardano-node and cardano-cli must be on PATH.
 # Use a fresh destination for each independently keyed chain.
 live $output="": build
     python3 capture.py "$output"
+
+# Timing feasibility only. The offline plan uses public observations.
+[positional-arguments]
+timing-plan *args:
+    python3 timing_study.py "$@"
+
+# Observe preprod without credentials. The native probe submits only on its own fresh chain.
+sample-preprod:
+    python3 preprod_sample.py
+
+probe-anchor: build
+    python3 anchor_probe.py
 
 clean:
     rm -f build/praos
