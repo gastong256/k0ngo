@@ -86,6 +86,10 @@ deployment supplies synthetic certificates for the negative financial tests
 and their successful control. [Public preprod history](https://preprod.koios.rest/)
 · [Evidence and trust model](../docs/evidence.md)
 
+To repeat just the synthetic controls and balance check, run
+`just -f devnet/Justfile test-financial-controls` after a root build. This
+uses the same ephemeral Yaci lifecycle and creates fresh spending wallets.
+
 The archived Yaci release has two timely epoch-5 purchases. Their native
 proof bundles replay at K=0 and K=112. The observed preprod anchor had six
 successors at verification, and both acceptances were confined to Yaci.

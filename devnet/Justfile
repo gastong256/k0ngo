@@ -27,6 +27,10 @@ build:
 test:
     @sh scripts/devnet-test.sh
 
+# Run the isolated synthetic controls with fresh wallets under the same devnet owner.
+test-financial-controls:
+    @sh scripts/devnet-test.sh financial-controls
+
 # Start a PERSISTENT local devnet and publish its connection details to ../.env
 # so off-chain consumers can find it (use this when iterating on transactions,
 # not for `just test`). Long-running: Ctrl-C to stop.

@@ -25,6 +25,12 @@ build: _install
 test: _install
     @npm run --silent test
 
+# Invoked by the devnet component for a focused replay of the synthetic financial case.
+test-financial-controls: _install
+    @test "${K0NGO_YACI_LIVE:-}" = 1
+    @npm run --silent bundle-blueprint
+    @npx --no-install vitest run --no-file-parallelism integration/financial.test.ts src/transactions.test.ts -t 'confirms cancellation|reports an unavailable balance'
+
 # Status: the loaded blueprint, env readiness and the current Settings value.
 dev: _install
     npm run start

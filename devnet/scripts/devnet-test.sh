@@ -16,6 +16,17 @@
 # contract). Yaci DevKit supports Linux x64 and macOS arm64 (not Windows).
 set -eu
 
+case "$#:${1:-}" in
+  0:) components="off-chain protocol"; suite=test ;;
+  1:financial-controls)
+    components=off-chain
+    suite=test-financial-controls
+    export CARDANO_INIT_REQUIRE_DEVNET=1
+    test -f ../off-chain/Justfile || { echo "The financial controls require the off-chain component."; exit 1; }
+    ;;
+  *) echo "Usage: sh scripts/devnet-test.sh [financial-controls]"; exit 2 ;;
+esac
+
 API_URL="http://localhost:8080/api/v1/"
 LOG=".yaci-devnet.log"
 # Written by the npm `yaci-devkit` wrapper; a later `yaci-devkit` run kills the
@@ -187,10 +198,10 @@ INDEXER_URL="$API_URL" node integration.test.mjs
 
 # Run any off-chain or fullstack component's suite against this devnet too. Its
 # integration tests pick up INDEXER_URL and self-skip when no devnet is set.
-for component in off-chain protocol; do
+for component in $components; do
   if [ -f "../$component/Justfile" ]; then
     echo "Running $component integration tests against the devnet ..."
     K0NGO_YACI_LIVE=1 INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
-      just -f "../$component/Justfile" test
+      just -f "../$component/Justfile" "$suite"
   fi
 done

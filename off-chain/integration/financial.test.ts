@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PolicyTransactions, confirmOutputs, deploymentId, derivePolicy, eventMessage, hasBundledBlueprint,
   makePolicy, mintRedeemer, parseCertificate, payeeOf, pilotQuote, policyDatum, policyTemplate, policyWindows,
-  preprodShelleyGenesis, readSettlement, receiptData, riskSettingsData, settingsRefFor, settingsScriptFor,
+  preprodShelleyGenesis, readLovelaceBalance, readSettlement, receiptData, riskSettingsData, settingsRefFor, settingsScriptFor,
   spendRedeemer, stateTokenName, taggedPayment, type Certificate, type DeploymentV1, type Policy,
   type RegistrationReader, type Prepared, type Release,
 } from "../src/index.js";
@@ -200,6 +200,10 @@ const financial = endpoint || (strict && process.env.K0NGO_YACI_LIVE === "1") ? 
 financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
   it("confirms cancellation, a stale race and payout controls in a separate synthetic attack fixture", async () => {
     const r = await roles(directory("attack-controls"));
+    const observed = await readLovelaceBalance(r.n, r.buyer.address);
+    expect(observed).toBe(await ada(r.n, r.buyer.address));
+    expect(observed).toBeGreaterThan(0n);
+    note("CLI balance reader on funded Yaci buyer (lovelace)", observed);
     const keys = await crypto.subtle.generateKey("Ed25519", false, ["sign", "verify"]);
     const key = Buffer.from(await crypto.subtle.exportKey("raw", keys.publicKey)).toString("hex");
     const pool = random(28), epoch = 4n;
