@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "lovelace": { "C": "20000000", "P": "5000000", "providerShare": "3000000", "serviceFee": "2000000" },
+  "stateTokenNameHex": "4b30",
+  "stateValue": "exactReserveAndOneToken",
+  "receiptValue": "exactObligationPlusDeclaredTopUp",
+  "minimumAda": "ledgerMinimumForEachActualOutput",
+  "receiptTopUpOwner": "receiptRecipient",
+  "feeAndTopUpFunding": "externalSubmitterInputs",
+  "changeOwner": "externalFunder",
+  "transitions": [
+    { "action": "Issue", "input": "providerSeed", "output": "Offer", "mint": 1, "signer": "provider", "settings": "liveCurrent", "window": "purchase", "reserveIn": "0", "reserveOut": "C", "externalPrincipal": "C", "receipts": [] },
+    { "action": "Accept", "input": "Offer", "output": "Active", "mint": 0, "signer": "buyer", "settings": "liveCurrent", "window": "purchase", "reserveIn": "C", "reserveOut": "C", "externalPrincipal": "P", "receipts": [
+      { "kind": "ProviderPremium", "recipient": "provider", "amount": "providerShare" },
+      { "kind": "ServiceFee", "recipient": "deploymentFeeAddress", "amount": "serviceFee" }
+    ] },
+    { "action": "Cancel", "input": "Offer", "output": null, "mint": -1, "signer": "provider", "settings": "unused", "window": "anyFinite", "reserveIn": "C", "reserveOut": "0", "externalPrincipal": "0", "receipts": [
+      { "kind": "ReserveReturn", "recipient": "provider", "amount": "C" }
+    ] },
+    { "action": "Claim", "input": "Active", "output": null, "mint": -1, "signer": "anySubmitter", "settings": "unused", "window": "claim", "certificate": "authorizedZero", "reserveIn": "C", "reserveOut": "0", "externalPrincipal": "0", "receipts": [
+      { "kind": "Payout", "recipient": "beneficiary", "amount": "C" }
+    ] },
+    { "action": "Expire", "input": "Active", "output": null, "mint": -1, "signer": "anySubmitter", "settings": "unused", "window": "expiry", "reserveIn": "C", "reserveOut": "0", "externalPrincipal": "0", "receipts": [
+      { "kind": "ReserveReturn", "recipient": "provider", "amount": "C" }
+    ] }
+  ]
+}

@@ -21,5 +21,6 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- The [pilot definition](k0ngo.md), [v1 interfaces](interfaces.md) and [invariant map](invariants.md) describe K0NGO.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project.

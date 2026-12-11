@@ -14,6 +14,7 @@ build:
 
 test:
     @aiken check
+    @python3 test_protocol.py
 
 clean:
     @rm -rf build/

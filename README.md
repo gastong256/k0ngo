@@ -12,16 +12,17 @@ the coverage. The payment is agreed in advance and can differ from the operator'
 ## Project status
 
 A native Conway experiment verified zero and 124 eligible slots for two pools in
-the same 600-slot epoch. Coverage contracts, prospective purchase and preprod
-deployment remain pending. The gift-card and Settings example supplies the
-application scaffold. [Native evidence and reproduction](docs/praos-feasibility.md)
+the same 600-slot epoch. The v1 interfaces now fix the policy transitions,
+quote, purchase cutoff and signed event bytes. Coverage validators, prospective
+purchase and preprod deployment remain pending. The gift-card and Settings example supplies the
+application scaffold. [Native evidence and reproduction](docs/praos-feasibility.md) · [V1 interface contract](spec/interfaces.md)
 
 ## How a policy would work
 
 1. **Fund an offer.** One capital provider locks the entire fixed payout for one
    pool and epoch. Fees and the ADA needed to meet ledger output minimums are
    budgeted separately.
-2. **Accept the offer.** The operator pays the premium before the pool's leadership
+2. **Accept the offer.** The named buyer pays the premium before the pool's leadership
    schedule becomes predictable. Acceptance fixes the beneficiary, amount, covered
    event, claim window and attestor rules. The controlled Conway profile has a measured cutoff rule.
 3. **Verify the epoch.** The operator generates proofs locally with the pool's
@@ -49,10 +50,10 @@ This estimates risk before the schedule is known. A claim requires evidence from
 the actual epoch.
 [Cardano Blueprint on forging](https://cardano-scaling.github.io/cardano-blueprint/consensus/forging.html) · [Ouroboros Praos paper](https://eprint.iacr.org/2017/573.pdf)
 
-The capital provider receives an agreed share of the operator's premium in
-exchange for bearing the payout risk. A proposed service fee would provide
-revenue for the protocol. Whether premiums can cover payouts, operating costs and
-the cost of tying up the full reserve remains an open question.
+The v1 test quote reserves 20 ADA. At acceptance the 5 ADA premium pays
+3 ADA to the provider and 2 ADA to the service address. Whether premiums can
+cover payouts, operating costs and the cost of tying up the full reserve
+remains an open question.
 
 ## Development
 

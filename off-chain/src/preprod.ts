@@ -1,0 +1,44 @@
+// Provider adapter for the v1 settlement clock. The caller selects the trusted
+// service/transport and uses the same connection for UTxOs and submission.
+import type { IFetcher } from "@meshsdk/core";
+import { preprodShelleyMs } from "./protocol.js";
+
+const checkpointSlot = 86400;
+const checkpointTime = Number(preprodShelleyMs / 1000n);
+const checkpointHash = "c971bfb21d2732457f9febf79d9b02b20b9a3bef12c561a78b818bcb8b35a574";
+const systemStart = 1654041600;
+
+type Era = {
+  start: { slot: number; time: number };
+  end: { slot: number; time: number };
+  parameters: { slot_length: number };
+};
+
+function supportedSegment(era: Era, first: bigint, end: bigint): boolean {
+  const safe = (value: number) => Number.isSafeInteger(value) && value >= 0;
+  if (!era?.start || !era.end || era.parameters?.slot_length !== 1 ||
+      ![era.start.slot, era.end.slot, era.start.time, era.end.time].every(safe)) return false;
+  return era.start.slot >= checkpointSlot && BigInt(era.start.slot) <= first && end <= BigInt(era.end.slot) &&
+    systemStart + era.start.time === checkpointTime + era.start.slot - checkpointSlot &&
+    systemStart + era.end.time === checkpointTime + era.end.slot - checkpointSlot;
+}
+
+/** Check a Blockfrost-compatible provider's canonical point and actual tx horizon. */
+export async function verifyPreprodProvider(provider: Pick<IFetcher, "get">, first: bigint, end: bigint): Promise<void> {
+  if (typeof first !== "bigint" || typeof end !== "bigint" || first < 86400n || first >= end) {
+    throw new Error("Invalid settlement slot range");
+  }
+  // Provider errors can contain credential-bearing URLs.
+  const paths = ["genesis", "blocks/slot/86400", "blocks/latest", "network/eras"];
+  const [genesis, point, tip, eras] = await Promise.all(
+    paths.map(async (path) => provider.get(path)),
+  ).catch(() => { throw new Error("Preprod chain identity or era history unavailable"); });
+  if (genesis?.network_magic !== 1 || genesis.system_start !== systemStart ||
+      point?.hash !== checkpointHash || point.slot !== checkpointSlot || point.time !== checkpointTime ||
+      !Number.isSafeInteger(tip?.slot) || tip.slot < checkpointSlot || typeof tip.hash !== "string" ||
+      !/^[a-f0-9]{64}$/.test(tip.hash) || tip.time !== checkpointTime + tip.slot - checkpointSlot ||
+      BigInt(tip.slot) >= end || !Array.isArray(eras) ||
+      !eras.some((era) => supportedSegment(era, first, end))) {
+    throw new Error("Provider does not establish preprod identity and the required clock segment");
+  }
+}

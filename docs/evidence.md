@@ -23,3 +23,20 @@ K=0 requires exhaustive coverage. A verified winning slot can establish K>0 earl
 A controlled devnet is acceptable for experimentation only when its actual native Praos behavior is demonstrated. Accelerated block production alone is insufficient. Short-epoch results do not establish long-epoch performance. The covered chain must remain distinct from preprod settlement throughout the contract, certificate and interface.
 
 If any required condition is missing, the gate remains BLOCKED or NOT RUN. Synthetic fixtures may support financial tests without passing this gate.
+
+## V1 certificate boundary
+
+The reusable v1 fact commits to the deployment, preprod genesis, controlled
+reset, pool, complete interval, historical effective VRF key hash, exact
+context/proof digests, external entropy block hash, result, verifier version
+and authorized Ed25519 key. Native proofs continue to use the Gate R draft-03
+VRF. At purchase, only the supported profile, deployment checkpoint and
+context-selection rules can be fixed. The later Set stake, nonce and effective
+key come from the authenticated historical epoch.
+
+Only a fully verified result can be signed. A positive result cannot pay.
+A missing or late prospective anchor, zero effective stake or incomplete
+proof stream cannot yield a claim. The shared test vectors use the two
+historical proof digests and a synthetic anchor and signing identity. They
+test interoperability. A prospective demonstration requires actual pre-cutoff
+acceptance and the specified cross-chain inclusion. [V1 signed bytes and anchor rule](../spec/interfaces.md#signed-reusable-event) · [Vectors](../protocol/v1/vectors.json)

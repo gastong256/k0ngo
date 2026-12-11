@@ -24,3 +24,26 @@ Keys for pool leadership, attestation and spending must remain separate. Private
 The root `.env` is the scaffold's public connection interface. Credentials belong in ignored local configuration, such as the existing `off-chain/.env.local` route. Some authenticated provider URLs contain credentials in the hostname and require complete redaction in public logs.
 
 Full collateralization addresses a defined payment obligation, not profitability, all economic manipulation or aggregate exposure. This pilot does not establish trustless verification, zero-knowledge privacy or post-quantum security.
+
+## V1 authority and payment boundaries
+
+A dedicated, authenticated ContractsLibrary Settings NFT authorizes the
+deployment ID and attestor key for new risk. The operator authenticates the
+covered clock, reset and checkpoint before approval and checks possession of
+the dedicated Ed25519 key. A provider can reject an authority change by
+leaving its old offer unaccepted. Accepted terms survive pause, rotation and
+closure. The fixed fee address has no spending authority over reserves.
+
+Each reserve is exactly 20 ADA and its own one-shot state token. Payment
+obligations identify the complete script policy ID and payment purpose in
+an inline datum. A receipt at a shared address belongs to exactly one such
+obligation. Sponsor-funded fees and explicitly declared receipt top-ups cannot
+reduce the reserve obligation.
+
+The preprod service is trusted to report its canonical history. Its checkpoint
+and slot-clock checks detect a wrong network or unsupported era. A dishonest
+service can misrepresent its responses. Identical script parameters and
+history copied to another chain can verify the same signed bytes. The
+covered-chain controller can withhold native blocks or choose between forks
+after the external entropy reveal. A valid 1/1 signature places responsibility
+for checking that history with the attestor. [Deployment and clock rules](../spec/interfaces.md)

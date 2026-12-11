@@ -1,29 +1,48 @@
-# K0NGO protocol design
+# K0NGO pilot
 
-**Status:** design specification. The coverage protocol is not implemented or validated by this document. The repository's generated example is a development foundation.
+K0NGO covers **zero eligible leadership slots** for a named registered stake
+pool over one complete epoch. Missing a block or receiving no rewards cannot
+establish this event. Settlement targets Cardano preprod. The covered chain is
+the explicitly identified native controlled Conway chain. Gate R verified
+historical schedules on that chain. The v1 contract and wire decisions are
+frozen. The financial validators, prospective attestation and settlement are
+downstream implementation milestones. [Gate R](../docs/praos-feasibility.md) ·
+[Executable interfaces](interfaces.md)
 
-## Purpose
+## What the parties agree to
 
-K0NGO provides parametric protection for a Cardano stake pool with **zero eligible leadership slots** in an identified epoch. Eligibility is distinct from actual block production: missing an eligible slot does not satisfy the covered event. Cardano's forging documentation explains that distinction. See [sources](../docs/sources.md).
+One provider posts 20 ADA and names a pool, epoch, buyer, beneficiary and
+quote deadline. The buyer can accept while both the quote and the authenticated
+purchase window are open. At acceptance, 3 ADA goes to the provider and
+2 ADA to the service. The premium is irrevocable. The beneficiary's fixed
+obligation is 20 ADA. These amounts are transparent pilot terms paid in
+integer lovelace. They carry no calibrated fair-price or demand claim.
 
-The buyer pays for a fixed payment conditional on this event. The capital provider reserves the complete obligation before coverage begins. A protocol service fee is a possible revenue mechanism; demand, pricing and profitability remain unvalidated.
+The provider can withdraw an unaccepted offer with its signature. Acceptance
+locks the reserve through the claim interval. Anyone can present a qualifying
+event certificate and pay the fixed beneficiary during the 48-hour claim
+interval following the covered epoch. Once the interval ends, anyone can
+return the unused reserve to the provider. The state token is burned in
+either case. The settlement transaction funds its own fees and any necessary
+payment top-up. Administrative pause gates issuance and acceptance.
 
-## Actors and lifecycle
+The provider may name any buyer who controls a supported payment key.
+Pool ownership and insurable interest are outside the spending rules.
+Third-party buyers need the pool operator's cooperation. Only a holder
+authorized to use the effective VRF secret can generate the local proofs.
+A named buyer unable to obtain them bears that availability risk. The attestor
+independently obtains chain context and certifies the same reusable fact
+for all compatible policies. A copied certificate never confers a right to
+redirect another policy's reserve.
 
-The capital provider funds an offer with maximum payout `C`. The buyer accepts and pays premium `P` before the relevant leadership schedule becomes predictable. Acceptance fixes the beneficiary, event, amount, time windows and authorization rules.
+## Risk retained by the pilot
 
-A local evidence generator uses the pool's authorized VRF key without exporting the secret. An authorized attestor verifies native evidence and context off-chain and signs the resulting fact certificate. During the claim interval, the contract permits payout to the fixed beneficiary when the certificate and policy conditions are valid. After the interval, unused reserve is recoverable by its owner.
-
-An unaccepted offer may be cancelled according to explicit rules. Active reserve has no administrative withdrawal path. Failure to present evidence does not refund the premium. Fees and minimum-output ADA require separate accounting and cannot silently reduce a promised payout.
-
-## Event and settlement
-
-The reusable certificate describes a fact for a pool, epoch, chain and authenticated context. Each policy links that event to its own identity, beneficiary and obligation. Reusing a valid event certificate across legitimate policies does not permit duplicate settlement of one policy or one insufficient output to satisfy several obligations.
-
-The covered chain and settlement chain have distinct identities. The pilot targets preprod settlement; evidence from a controlled devnet must be labelled accordingly. A testnet network bit alone does not identify either chain.
-
-## Scope
-
-One epoch and one capital provider per policy; fixed payout; complete reserve; ADA; trusted attestor 1/1. No project token, pooled liquidity, leverage, DAO, mainnet launch or claimed post-quantum security. AI is not a product dependency.
-
-The purchase cutoff, native evidence compatibility and context authentication require the [evidence gate](../docs/evidence.md). [Invariants](invariants.md) and [interfaces](interfaces.md) constrain subsequent implementation.
+Positive future effective stake and registration are conditions for a usable
+event. The provider accepts stake changes, potential selection by informed
+buyers, and concentration across separately funded policies. The prospective
+rule depends on fresh preprod entropy outside the controlled operator's
+knowledge at acceptance. The operator retains withholding and fork-selection
+power. One attestor can withhold or sign falsely. Full reserves secure the
+stated obligation under the contract conditions. Premium affordability,
+willingness to pay, aggregate exposure and profitability remain business
+questions. The pilot uses test ADA and one provider per policy. [Financial and trust rules](interfaces.md) · [Threat model](../docs/security.md)

@@ -1,0 +1,195 @@
+{
+  "scope": "Wire and signature examples only. Two historical Gate R pools, synthetic deployment, payment credentials and future anchor. The ephemeral test signing key was discarded.",
+  "deployment": {
+    "version": 1,
+    "settlementGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+    "settingsPolicy": "7bc6cc14098e927350989e01849f34d9fbee0d7ac444e410a9eb7c12",
+    "coveredReset": "4e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d2",
+    "systemStartMs": "1796997021000",
+    "checkpointSlot": "0",
+    "checkpointHash": "a0ff9acbf3e92a377a9b0fd5299c49d9039f01b5815731e86de8b2ac58b69a0f",
+    "feeAddress": {
+      "paymentKey": "06fb2688018f78773e0c215ef90e9b5d7d77a39c97c527752c26fc3d",
+      "stake": null
+    }
+  },
+  "terms": {
+    "policyId": "d77c9d111d8ad986916506ae835f39094fb8d5246f654ab19d06ec46",
+    "deploymentId": "b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c9",
+    "provider": {
+      "paymentKey": "0de6807c78860e5540bfb60f9d778b3ce2a44e39956e469301ab9c58",
+      "stake": {
+        "kind": "key",
+        "hash": "25bf049b54e5322e3e5274b2ad1fc0bc6ccc25b9f688b12edc33cd8f"
+      }
+    },
+    "buyer": {
+      "paymentKey": "c7140106c26b7d8e07db11526b5f89e2fcac9508962cac616a2dd608",
+      "stake": null
+    },
+    "beneficiary": {
+      "paymentKey": "a4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0",
+      "stake": {
+        "kind": "script",
+        "hash": "fb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9"
+      }
+    },
+    "pool": "cbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be",
+    "epoch": "5",
+    "quoteUntilMs": "1796997189000",
+    "attestorKey": "5b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85"
+  },
+  "abiCbor": {
+    "deployment": "d8799f015820162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86581c7bc6cc14098e927350989e01849f34d9fbee0d7ac444e410a9eb7c1258204e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d21b000001a2655e7d48005820a0ff9acbf3e92a377a9b0fd5299c49d9039f01b5815731e86de8b2ac58b69a0fd8799fd8799f581c06fb2688018f78773e0c215ef90e9b5d7d77a39c97c527752c26fc3dffd87a80ffff",
+    "terms": "d8799f581cd77c9d111d8ad986916506ae835f39094fb8d5246f654ab19d06ec465820b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c9d8799fd8799f581c0de6807c78860e5540bfb60f9d778b3ce2a44e39956e469301ab9c58ffd8799fd8799fd8799f581c25bf049b54e5322e3e5274b2ad1fc0bc6ccc25b9f688b12edc33cd8fffffffffd8799fd8799f581cc7140106c26b7d8e07db11526b5f89e2fcac9508962cac616a2dd608ffd87a80ffd8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff581ccbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be051b000001a265610d8858205b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85ff",
+    "offer": "d8799fd8799f581cd77c9d111d8ad986916506ae835f39094fb8d5246f654ab19d06ec465820b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c9d8799fd8799f581c0de6807c78860e5540bfb60f9d778b3ce2a44e39956e469301ab9c58ffd8799fd8799fd8799f581c25bf049b54e5322e3e5274b2ad1fc0bc6ccc25b9f688b12edc33cd8fffffffffd8799fd8799f581cc7140106c26b7d8e07db11526b5f89e2fcac9508962cac616a2dd608ffd87a80ffd8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff581ccbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be051b000001a265610d8858205b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85ffff",
+    "active": "d87a9fd8799f581cd77c9d111d8ad986916506ae835f39094fb8d5246f654ab19d06ec465820b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c9d8799fd8799f581c0de6807c78860e5540bfb60f9d778b3ce2a44e39956e469301ab9c58ffd8799fd8799fd8799f581c25bf049b54e5322e3e5274b2ad1fc0bc6ccc25b9f688b12edc33cd8fffffffffd8799fd8799f581cc7140106c26b7d8e07db11526b5f89e2fcac9508962cac616a2dd608ffd87a80ffd8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff581ccbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be051b000001a265610d8858205b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85ffff",
+    "current": "d8799fd8799fd879805820b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c958205b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85ffff",
+    "payoutReceipt": "d8799f01581cd77c9d111d8ad986916506ae835f39094fb8d5246f654ab19d06ec46d87b8000ff"
+  },
+  "cases": [
+    {
+      "name": "zero",
+      "event": {
+        "version": 1,
+        "deploymentId": "b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c9",
+        "settlementGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+        "coveredReset": "4e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d2",
+        "pool": "cbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be",
+        "epoch": "5",
+        "firstSlot": "3000",
+        "endExclusive": "3600",
+        "vrfKeyHash": "b4985a7ef66ab2fbe586bcabec3cb3c9a2f0dae98f1151aee0c9f813bb2b495d",
+        "contextDigest": "6d433c80071bf9f6ca9293ffea4682f17863e4c8bd9153535b3e31d7a401df01",
+        "evidenceDigest": "3fd49180f574edb122e60574c8f7acb6fcb52016f800c90629a03f6a156c3baa",
+        "anchorHash": "0c39b54d30313eb0721922601f77f911638221673d6b1e35950d90ad1c6fc010",
+        "verifierVersion": 1,
+        "attestorKey": "5b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85",
+        "result": 0
+      },
+      "messageHex": "4b304e474f2f4556454e542f31d8799f015820b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c95820162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd8658204e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d2581ccbce051dff0f42c045d7f8fc9d2c6b6bfd4c6e2b2a70294cb377c1be05190bb8190e105820b4985a7ef66ab2fbe586bcabec3cb3c9a2f0dae98f1151aee0c9f813bb2b495d58206d433c80071bf9f6ca9293ffea4682f17863e4c8bd9153535b3e31d7a401df0158203fd49180f574edb122e60574c8f7acb6fcb52016f800c90629a03f6a156c3baa58200c39b54d30313eb0721922601f77f911638221673d6b1e35950d90ad1c6fc0100158205b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd8500ff",
+      "signature": "647d5fadc50c59e8974cd20cffdea7ad2306c3d528f0ef9603d4ab2e2ff1e9df18346fb465349a45e69ea213c143e3793f8f9edf213a4e44c36361d9f4e5990f",
+      "qualifiesZero": true
+    },
+    {
+      "name": "positive",
+      "event": {
+        "version": 1,
+        "deploymentId": "b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c9",
+        "settlementGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+        "coveredReset": "4e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d2",
+        "pool": "92054062b1746797717f9c2953a272bf91ef1c24916ccf803ef87c40",
+        "epoch": "5",
+        "firstSlot": "3000",
+        "endExclusive": "3600",
+        "vrfKeyHash": "9944e4101405fd79cc311af2c4857c1f89c933c2b1748af32c4aa4ef49e3ae32",
+        "contextDigest": "a53880caecd1eea374fe8e15c02217d7a14c5a98efc3db07efe90be446a11441",
+        "evidenceDigest": "36a7b7c1eb5570947f4de269746ad9b3651daa0d0246ec8895f20068a48e9060",
+        "anchorHash": "0c39b54d30313eb0721922601f77f911638221673d6b1e35950d90ad1c6fc010",
+        "verifierVersion": 1,
+        "attestorKey": "5b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd85",
+        "result": 1
+      },
+      "messageHex": "4b304e474f2f4556454e542f31d8799f015820b0cd20ff0becfb847bbcfc6c3d95f3314dc9e33d5e859019591f1f76f35bc7c95820162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd8658204e27f5fef39eb35ef50ed33e4204a1ccd59a6a70b30a044dff004af15add61d2581c92054062b1746797717f9c2953a272bf91ef1c24916ccf803ef87c4005190bb8190e1058209944e4101405fd79cc311af2c4857c1f89c933c2b1748af32c4aa4ef49e3ae325820a53880caecd1eea374fe8e15c02217d7a14c5a98efc3db07efe90be446a11441582036a7b7c1eb5570947f4de269746ad9b3651daa0d0246ec8895f20068a48e906058200c39b54d30313eb0721922601f77f911638221673d6b1e35950d90ad1c6fc0100158205b79873d28bd8601998a44b4aca3fb9c7b4e500498e3783b64cac2b76c10fd8501ff",
+      "signature": "9944812521e41e371c77835e5dbcedac887e99a627bf176792b65d0968e848aa8e8cab2180d0e61e5afa8b1f34311365086534b2eeb08d28b59bdef0da81b802",
+      "qualifiesZero": false
+    }
+  ],
+  "mutationsOfZero": [
+    {
+      "name": "changed context",
+      "field": "contextDigest",
+      "value": "b502ec7c1113afdeda4ba96bbbe8f125fb72bfb47ebcef93fd9f293d2e94e66b"
+    },
+    {
+      "name": "changed evidence",
+      "field": "evidenceDigest",
+      "value": "cf2aaccc137551423cab28c13b3e1a04a9f57b636d684bb6bbe96199cfc86166"
+    },
+    {
+      "name": "changed registered key",
+      "field": "vrfKeyHash",
+      "value": "4f705def5d5e9790ce87f0f3ee1ca44a8fe25015a1e64d139b1df8c7f26c54aa"
+    },
+    {
+      "name": "changed anchor",
+      "field": "anchorHash",
+      "value": "ef857e5efad030f2827c41a2ae24f67bc5c626f065f9919947d5396e6710bb24"
+    },
+    {
+      "name": "wrong signer",
+      "field": "attestorKey",
+      "value": "7f274483548ba20abd5ca32d0a169d3037e9082dcddb1652999f8c81d461fd9c"
+    },
+    {
+      "name": "wrong deployment",
+      "field": "deploymentId",
+      "value": "aca00301c937fa6f11871019ac6385407db323e0f86259f5b72479df005bfe53"
+    },
+    {
+      "name": "other settlement genesis",
+      "field": "settlementGenesis",
+      "value": "8025e61d43609cffe2c0da4930a6598dfbef690decf6180e14c2836691f213be"
+    },
+    {
+      "name": "other incarnation",
+      "field": "coveredReset",
+      "value": "69d1d0b4673b20cc900d29817402eb4c7cca9616957ba92fc8c90f1c2d0d48ce"
+    },
+    {
+      "name": "other pool",
+      "field": "pool",
+      "value": "92054062b1746797717f9c2953a272bf91ef1c24916ccf803ef87c40"
+    },
+    {
+      "name": "other epoch",
+      "field": "epoch",
+      "value": "6"
+    },
+    {
+      "name": "missing first slot",
+      "field": "firstSlot",
+      "value": "3001"
+    },
+    {
+      "name": "incomplete end",
+      "field": "endExclusive",
+      "value": "3599"
+    },
+    {
+      "name": "unsupported verifier",
+      "field": "verifierVersion",
+      "value": 2
+    },
+    {
+      "name": "future version",
+      "field": "version",
+      "value": 2
+    },
+    {
+      "name": "changed outcome",
+      "field": "result",
+      "value": 1
+    },
+    {
+      "name": "invalid cannot be signed",
+      "field": "result",
+      "value": 2
+    },
+    {
+      "name": "short digest",
+      "field": "evidenceDigest",
+      "value": "01"
+    },
+    {
+      "name": "altered signature",
+      "field": "signature",
+      "value": "9944812521e41e371c77835e5dbcedac887e99a627bf176792b65d0968e848aa8e8cab2180d0e61e5afa8b1f34311365086534b2eeb08d28b59bdef0da81b802"
+    },
+    {
+      "name": "truncated signature",
+      "field": "signature",
+      "value": "647d5fadc50c59e8974cd20cffdea7ad2306c3d528f0ef9603d4ab2e2ff1e9df18346fb465349a45e69ea213c143e3793f8f9edf213a4e44c36361d9f4e599"
+    }
+  ]
+}
