@@ -4,9 +4,10 @@ K0NGO covers **zero eligible leadership slots** for a named registered stake
 pool over one complete epoch. Missing a block or receiving no rewards cannot
 establish this event. Settlement targets Cardano preprod. The covered chain is
 the explicitly identified native controlled Conway chain. Gate R verified
-historical schedules on that chain. The v1 contract and wire decisions are
-frozen. The financial validators enforce the five transitions in the compiled v1
-program. Prospective attestation and settlement remain downstream milestones. [Gate R](../docs/praos-feasibility.md) ·
+historical schedules on that chain. Version 2 freezes the two settlement
+profiles for new policies.
+The project blueprint currently enforces the five financial transitions under
+v1. V2 has executable deployment, time and certificate interfaces. [Gate R](../docs/praos-feasibility.md) ·
 [Executable interfaces](interfaces.md)
 
 ## What the parties agree to
@@ -20,7 +21,7 @@ integer lovelace. They carry no calibrated fair-price or demand claim.
 
 The provider can withdraw an unaccepted offer with its signature. Acceptance
 locks the reserve through the claim interval. Anyone can present a qualifying
-event certificate and pay the fixed beneficiary during v1’s 48-hour claim
+event certificate and pay the fixed beneficiary during the deployment’s claim
 interval following the covered epoch. Once the interval ends, anyone can
 return the unused reserve to the provider. The state token is burned in
 either case. The settlement transaction funds its own fees and any necessary
@@ -37,8 +38,7 @@ redirect another policy's reserve.
 
 ## Prospective deployment profiles
 
-The stage 01 feasibility decision selects two profiles for **new versioned
-policies**. Both cover the same native Conway profile and use a designated
+Both v2 profiles cover the same native Conway chain and use a designated
 future canonical preprod block for external entropy. The settlement ledger
 authenticates the purchase, carries the reserve and confirms its release.
 
@@ -47,11 +47,13 @@ authenticates the purchase, carries the reserve and confirms its release.
 | Isolated integration | The identified Yaci genesis and reset | 6 | 15 minutes |
 | Public pilot | Canonical preprod | 2,160 | 24 hours |
 
-Bind each profile, its chain identities, cutoff/anchor rules and dedicated
-1/1 authority to the authenticated deployment and certificate domain. A buyer
-cannot select a weaker profile. Existing v1 policies keep their issued terms.
-Stage 02 owns the revised encoding. The current v1 verifier requires a preprod
-purchase and the current contract uses the v1 window. [Measured timing and assumptions](../docs/praos-feasibility.md#settlement-profiles-and-time-budget)
+The deployment digest binds the profile, chain pins, template, Settings and
+dedicated 1/1 authority. The profile determines the cutoff and entropy rules.
+Existing v1 policies keep their original 48-hour claim window. V2 admission
+rejects the archived release that selected Yaci with preprod genesis.
+A v2 deployment requires the matching financial template, live identity and
+history checks, and confirmations on its named settlement ledger.
+[V2 interface and signed bytes](interfaces.md#v2-deployment-profiles) · [Measured timing and assumptions](../docs/praos-feasibility.md#settlement-profiles-and-time-budget)
 
 ## Risk retained by the pilot
 

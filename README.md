@@ -21,6 +21,12 @@ timely acceptance on canonical preprod and 2,160 successor blocks after the
 entropy block. The prospective payout and confirmed expiry gates remain open.
 [Financial integration and CLI](off-chain/README.md) · [Native evidence commands](docs/evidence.md#local-evidence-commands) · [Gate R](docs/praos-feasibility.md) · [Contract checks](spec/invariants.md#v1-verification)
 
+For new policies the v2 interface binds isolated Yaci settlement to six
+preprod entropy successors and a 15-minute claim window. Public settlement
+requires 2,160 successors and a 24-hour window. V2 has shared wire tests and
+release admission checks. The current financial blueprint implements v1.
+[Versioned interfaces](spec/interfaces.md) · [Verification by invariant](spec/invariants.md#v2-interface-verification)
+
 ## How a policy would work
 
 1. **Fund an offer.** One capital provider locks the entire fixed payout for one

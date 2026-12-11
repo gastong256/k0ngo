@@ -1,6 +1,8 @@
 // JSON quantities are decimal strings at all public file boundaries.
+import { eventDataV2, exactFields, type EventV2 } from "./protocol-v2.js";
+import { hex } from "./wire.js";
 import { deploymentData, eventData, termsData, type DeploymentV1, type EventV1 } from "./protocol.js";
-import type { Release } from "./settlement-network.js";
+import { assertV1Settlement, type Release } from "./settlement-network.js";
 import { makePolicy, type Certificate, type Quote } from "./transactions.js";
 import type { SeedUtxo } from "./contract.js";
 
@@ -15,9 +17,7 @@ export function parseRelease(file: Omit<Release, "deployment"> & { deployment: P
   const d = file.deployment;
   const deployment = { ...d, systemStartMs: decimal(d.systemStartMs), checkpointSlot: decimal(d.checkpointSlot) };
   deploymentData(deployment);
-  if (!["preprod", "yaci"].includes(file.settlement?.name)) {
-    throw new Error("Invalid release network");
-  }
+  assertV1Settlement(file.settlement);
   return { ...file, deployment };
 }
 export function parsePolicy(release: Release, file: {
@@ -42,4 +42,17 @@ export function parseCertificate(file: {
   const event = { ...e, firstSlot: decimal(e.firstSlot), endExclusive: decimal(e.endExclusive), epoch: decimal(e.epoch) };
   eventData(event);
   return { event, signature: file.signature };
+}
+
+type EventFileV2 = Omit<EventV2, "firstSlot" | "endExclusive" | "epoch"> & {
+  firstSlot: string; endExclusive: string; epoch: string;
+};
+
+export function parseCertificateV2(file: { event: EventFileV2; signature: string }) {
+  exactFields(file, ["event", "signature"]);
+  const e = file.event;
+  const event: EventV2 = { ...e, firstSlot: decimal(e.firstSlot), endExclusive: decimal(e.endExclusive),
+    epoch: decimal(e.epoch) };
+  eventDataV2(event);
+  return { event, signature: hex(file.signature, 64) };
 }

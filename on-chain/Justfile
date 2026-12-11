@@ -11,6 +11,7 @@ build:
 test: build
     @aiken check
     @python3 -B test_protocol.py
+    @python3 -B test_profile_v2.py
     @python3 -B test_policy.py
 
 clean:

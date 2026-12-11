@@ -61,8 +61,41 @@ pair before funding. A claimant’s receipt alone cannot authenticate the purcha
 The six-successor local and 2,160-successor public policies both authenticate
 preprod’s genesis security parameter as 2,160. Use separate attestor keys
 and versioned domains. A local certificate must fail on every preprod profile.
-The current CLI implements v1. The versioned profiles, ledger-specific readers
-and funded exercises are subsequent stages. [Profile decision](../spec/k0ngo.md#prospective-deployment-profiles) · [Timing budget](praos-feasibility.md#settlement-profiles-and-time-budget)
+The evidence CLI issues v1 certificates. The v2 wire commands and clock
+predicates implement the revised interface. V2 source acquisition, signing
+and confirmed settlement require the corresponding deployment and readers. [Profile decision](../spec/k0ngo.md#prospective-deployment-profiles) · [Timing budget](praos-feasibility.md#settlement-profiles-and-time-budget)
+
+## V2 evidence boundary
+
+The public Go codec accepts one bounded JSON object on stdin. The commands
+`v2-deployment-cbor`, `v2-deployment-id` and `v2-event-bytes` return a JSON
+hex string. The Python operator bindings call those same codecs. The legacy
+commands keep the v1 domain. A bare v1 policy file omits the settlement
+selector and cannot supply provenance for a v2 release. Retain the original
+archives under their own version. [Wire implementation](../evidence/public_wire.go) ·
+[Profile and time checks](../evidence/profile_v2.py)
+
+The event-level observation records the source revision, profile and D, the
+covered reset, checkpoint and immutable acquisition point in E, the preprod
+identity, selected anchor and parent, native inclusion, subsequent native
+header and both epoch transitions. Freeze that common record once before
+generating proofs. Keep later canonical-depth observations and each policy's
+purchase history outside its frozen digest, so that additional confirmations
+or another policy do not alter a common fact. Record the first public anchor
+visibility, native inclusion, predictability boundary, epoch end, depth
+confirmation, issuance and terminal confirmations separately.
+
+Before issuing the shared certificate the attestor verifies a genuine
+pre-cutoff acceptance on the specified settlement ledger. Its confirmed
+Active output must match the fact's D, profile through D, pool, epoch and
+attestor key. Each sale has its
+own auditable acceptance record, including policy ID, seed, confirmed Active
+output and canonical block. The local observer also retains its first receipt
+time on a trusted UTC clock. Custody of that record and the release pins
+belongs to the independent observer. A claimant-supplied JSON file cannot
+establish ledger membership. The wire tests exercise all three clocks and
+both signature domains using recorded coordinates and synthetic signatures.
+[Profile verification](../evidence/test_profile_v2.py) · [Verifier profiles](../spec/interfaces.md#clock-purchase-and-anchor)
 
 ## V1 certificate boundary
 

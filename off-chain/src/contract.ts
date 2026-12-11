@@ -22,34 +22,43 @@ export type SeedUtxo = { txHash: string; outputIndex: number };
 export { bundledBlueprint };
 export const hasBundledBlueprint = () => bundledBlueprint !== null;
 
-function handler(blueprint: Blueprint, purpose: "mint" | "spend"): Handler {
-  const title = `k0ngo.policy.${purpose}`;
+function handler(blueprint: Blueprint, purpose: "mint" | "spend", version: 1 | 2): Handler {
+  const title = `${version === 1 ? "k0ngo" : "k0ngo_v2"}.policy.${purpose}`;
+  const module = version === 1 ? "types" : "v2";
   const entries = blueprint.validators.filter((entry) => entry.title === title);
   if (entries.length !== 1) throw new Error(`Expected one ${title} handler`);
   const entry = entries[0]!;
   const parameters = entry.parameters ?? [];
   const action = purpose === "mint" ? "MintAction" : "SpendAction";
   if (parameters.length !== 2 ||
-      parameters[0].title !== "deployment" || parameters[0].schema.$ref !== "#/definitions/k0ngo~1types~1Deployment" ||
+      parameters[0].title !== "deployment" || parameters[0].schema.$ref !== `#/definitions/k0ngo~1${module}~1Deployment` ||
       parameters[1].title !== "seed" || parameters[1].schema.$ref !== "#/definitions/cardano~1transaction~1OutputReference" ||
-      entry.redeemer.schema.$ref !== `#/definitions/k0ngo~1types~1${action}` ||
+      entry.redeemer.schema.$ref !== `#/definitions/k0ngo~1${purpose === "mint" ? "types" : module}~1${action}` ||
       (purpose === "spend" && entry.datum?.schema.$ref !== "#/definitions/k0ngo~1types~1PolicyDatum")) {
-    throw new Error(`Unexpected v1 ABI for ${title}`);
+    throw new Error(`Unexpected v${version} ABI for ${title}`);
   }
   return entry;
 }
 
-export function policyTemplate(blueprint: Blueprint | null = bundledBlueprint) {
+function readTemplate(blueprint: Blueprint | null, version: 1 | 2) {
   if (!blueprint) throw new Error("Build the on-chain blueprint and rebuild the off-chain package");
   if (blueprint.preamble.plutusVersion !== "v3") throw new Error("Expected Plutus V3");
-  const mint = handler(blueprint, "mint");
-  const spend = handler(blueprint, "spend");
+  const mint = handler(blueprint, "mint", version);
+  const spend = handler(blueprint, "spend", version);
   // Aiken emits single-CBOR. Mesh hashes a double-CBOR script.
   const hash = resolveScriptHash(applyCborEncoding(mint.compiledCode), "V3");
   if (spend.compiledCode !== mint.compiledCode || hash !== mint.hash || hash !== spend.hash) {
     throw new Error("Policy handlers must share the same V3 template and hash");
   }
   return { code: mint.compiledCode, hash };
+}
+
+export function policyTemplate(blueprint: Blueprint | null = bundledBlueprint) {
+  return readTemplate(blueprint, 1);
+}
+
+export function policyTemplateV2(blueprint: Blueprint | null = bundledBlueprint) {
+  return readTemplate(blueprint, 2);
 }
 
 /** The caller obtains the template pin and deployment from the selected release. */

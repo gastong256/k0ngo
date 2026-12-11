@@ -16,20 +16,14 @@ import (
 )
 
 type deploymentV1 struct {
-	Version    uint8  `json:"version"`
-	Settlement string `json:"settlementGenesis"`
-	Settings   string `json:"settingsPolicy"`
-	Reset      string `json:"coveredReset"`
-	Start      uint64 `json:"systemStartMs,string"`
-	Slot       uint64 `json:"checkpointSlot,string"`
-	Checkpoint string `json:"checkpointHash"`
-	Fee        struct {
-		Payment string `json:"paymentKey"`
-		Stake   *struct {
-			Kind string `json:"kind"`
-			Hash string `json:"hash"`
-		} `json:"stake"`
-	} `json:"feeAddress"`
+	Version    uint8     `json:"version"`
+	Settlement string    `json:"settlementGenesis"`
+	Settings   string    `json:"settingsPolicy"`
+	Reset      string    `json:"coveredReset"`
+	Start      uint64    `json:"systemStartMs,string"`
+	Slot       uint64    `json:"checkpointSlot,string"`
+	Checkpoint string    `json:"checkpointHash"`
+	Fee        wirePayee `json:"feeAddress"`
 }
 
 func (d deploymentV1) data() ([]byte, error) {
@@ -53,25 +47,41 @@ func (d deploymentV1) data() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	payment, err := rawHex(d.Fee.Payment, 28)
+	fee, err := d.Fee.data()
 	if err != nil {
 		return nil, err
 	}
+	fields = append(fields, d.Start, d.Slot, checkpoint, fee)
+	return cbor.NewConstructorEncoder(0, fields).MarshalCBOR()
+}
+
+type wirePayee struct {
+	Payment string `json:"paymentKey"`
+	Stake   *struct {
+		Kind string `json:"kind"`
+		Hash string `json:"hash"`
+	} `json:"stake"`
+}
+
+func (p wirePayee) data() (cbor.ConstructorEncoder, error) {
+	payment, err := rawHex(p.Payment, 28)
+	if err != nil {
+		return cbor.ConstructorEncoder{}, err
+	}
 	ctor := func(i uint, fields ...any) cbor.ConstructorEncoder { return cbor.NewConstructorEncoder(i, fields) }
 	stake := ctor(1)
-	if s := d.Fee.Stake; s != nil {
+	if s := p.Stake; s != nil {
 		h, err := rawHex(s.Hash, 28)
 		if err != nil {
-			return nil, err
+			return cbor.ConstructorEncoder{}, err
 		}
 		index, ok := map[string]uint{"key": 0, "script": 1}[s.Kind]
 		if !ok {
-			return nil, errors.New("unsupported fee address")
+			return cbor.ConstructorEncoder{}, errors.New("unsupported fee address")
 		}
 		stake = ctor(0, ctor(0, ctor(index, h)))
 	}
-	fields = append(fields, d.Start, d.Slot, checkpoint, ctor(0, ctor(0, payment), stake))
-	return cbor.NewConstructorEncoder(0, fields).MarshalCBOR()
+	return ctor(0, ctor(0, payment), stake), nil
 }
 
 type blockView struct {
@@ -202,6 +212,30 @@ func publicWire(name string) error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(view)
+	case "v2-event-bytes":
+		var e EventV2
+		if err := strictJSON(data, &e); err != nil {
+			return err
+		}
+		message, err := e.SigningBytes()
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(hex.EncodeToString(message))
+	case "v2-deployment-id", "v2-deployment-cbor":
+		var d deploymentV2
+		if err := strictJSON(data, &d); err != nil {
+			return err
+		}
+		wire, err := d.data()
+		if err != nil {
+			return err
+		}
+		if name == "v2-deployment-id" {
+			sum := sha256.Sum256(append([]byte("K0NGO/DEPLOY/2"), wire...))
+			wire = sum[:]
+		}
+		return json.NewEncoder(os.Stdout).Encode(hex.EncodeToString(wire))
 	case "event-bytes":
 		var event EventV1
 		if err := strictJSON(data, &event); err != nil {

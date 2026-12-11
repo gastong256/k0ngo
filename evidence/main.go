@@ -36,7 +36,7 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
-	case "event-bytes", "deployment-id", "deployment-cbor", "seed-cbor", "active-view", "native-block", "native-lineage":
+	case "v2-event-bytes", "v2-deployment-id", "v2-deployment-cbor", "event-bytes", "deployment-id", "deployment-cbor", "seed-cbor", "active-view", "native-block", "native-lineage":
 		if len(args) != 1 {
 			return errors.New(usage)
 		}

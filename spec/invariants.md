@@ -21,6 +21,25 @@ These are required properties, not claims that tests have passed. Tests must exe
 
 Implementation reviews must also examine economic overcoverage and aggregate exposure. Unique policy identity prevents duplicate spending; it does not resolve those business risks.
 
+## V2 interface verification
+
+| ID | Stage 02 check and boundary |
+| --- | --- |
+| KNG-01, KNG-02, KNG-03 | The Go and Python native replay still checks complete ordered schedules against the existing Gate R data. The v2 wire vectors use the exact archived K=0 and K=112 context and proof digests. Only signed result 0 can qualify. |
+| KNG-04, KNG-05, KNG-07 | The v2 profile table adopts all five financial transitions. The receipt encoders and table tests cover reserve conservation, principal, top-up ownership and distinct policy/kind tags at one address. The applied v1 script tests still exercise actual mint, burn and continuation logic. |
+| KNG-06, KNG-11, KNG-12 | Compiled v2 new-risk admission checks D, the applied authority, Settings.current, Terms and the authenticated window. Terminal predicates take the original deployment and terms. The v1 applied suite covers live-reference authentication and resolution through pause, rotation and closure. |
+| KNG-08, KNG-09 | Aiken, Mesh and Python derive the same local and public clocks. Tests exercise an invented late quote, exclusive cutoff, shorter quote expiry, adjacent terminal ranges, Yaci observation time, preprod entropy target, required successors and native E−2 inclusion coordinates. |
+| KNG-10 | Aiken, Mesh and Go reproduce four signed facts. Changes to every event field and the signature fail. Local signatures on both public-domain messages fail under the intended authorities. A valid zero fact can be reused by two policies with different IDs and recipients. |
+| KNG-13 | Golden files contain public test keys and detached signatures. Operational attestor, pool and spending keys require separate custody. The interface test does not exercise live key custody. |
+| KNG-14 | Public manifest admission derives the real ContractsLibrary Settings ID, checks independently installed pins and checks observed genesis, checkpoint and clock. Tests reject the archived contradictory release, reset and profile changes, and unavailable v2 template. The Go/Python wire boundary rejects ambiguous JSON. |
+
+V2 tests evaluate the interface predicates and signed fixtures. Stage 03
+must exercise the applied v2 financial handlers. Stage 04 must establish
+actual v2 chain membership and prospective issuance. Confirmed v2 payments
+and reserve returns belong to the live financial gate.
+[Aiken wire tests](../on-chain/test_profile_v2.py) · [Mesh release tests](../off-chain/src/protocol-v2.test.ts) ·
+[Go signatures](../evidence/certificate_v2_test.go) · [Evidence clocks](../evidence/test_profile_v2.py)
+
 ## V1 verification
 
 `just test-on-chain` builds the blueprint, runs the Aiken checks, then evaluates

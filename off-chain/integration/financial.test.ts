@@ -16,7 +16,7 @@ import {
   PolicyTransactions, confirmOutputs, deploymentId, derivePolicy, eventMessage, hasBundledBlueprint,
   makePolicy, mintRedeemer, parseCertificate, payeeOf, pilotQuote, policyDatum, policyTemplate, policyWindows,
   preprodShelleyGenesis, readLovelaceBalance, readSettlement, receiptData, riskSettingsData, settingsRefFor, settingsScriptFor,
-  spendRedeemer, stateTokenName, taggedPayment, type Certificate, type DeploymentV1, type Policy,
+  spendRedeemer, stateTokenName, taggedPayment, verifyRelease, type Certificate, type DeploymentV1, type Policy,
   type RegistrationReader, type Prepared, type Release,
 } from "../src/index.js";
 
@@ -104,6 +104,7 @@ async function configure(r: Roles, covered: Covered, key: string, registration: 
     settingsPolicy: ref.policyId, feeAddress: r.operator.payee };
   const release: Release = { deployment, deploymentId: await deploymentId(deployment), templateHash: policyTemplate().hash,
     settlement: r.settlement, settings };
+  await verifyRelease(release);
   const script = settingsScriptFor(settings);
   const current = riskSettingsData(false, release.deploymentId, key);
   const datum: SettingsDatum = { current, next: null, nextApply: null };

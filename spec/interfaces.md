@@ -1,4 +1,200 @@
-# K0NGO v1 interface contract
+# K0NGO protocol interfaces
+
+## V2 deployment profiles
+
+Version 2 covers a complete epoch on the authenticated `k0ngo-native-conway`
+reset. Both profiles use a future canonical preprod block for entropy.
+The settlement ledger owns the policy UTxO, acceptance and payments.
+
+| Profile ID | Settlement and slot origin | Preprod entropy successors | Claim duration after epoch end |
+| --- | --- | ---: | ---: |
+| 1, isolated integration | Yaci magic 42, slot 0 at its authenticated Shelley start | 6 | 900,000 ms |
+| 2, public pilot | Preprod magic 1, slot 86400 at 1655769600000 ms | 2,160 | 86,400,000 ms |
+
+Version and profile ID select these constants, the native Gate R rules below
+and the entropy algorithm. Only the authenticated deployment selects a profile.
+Reject unknown IDs and overrides supplied by a quote, manifest extension,
+connection URL or environment flag. The six-block stability choice applies
+only to isolated testing. Operators budget time for acquisition, verification,
+confirmation and retry. Certification requires the actual count on the selected
+canonical chain. [Machine-readable profiles](../protocol/v2/profiles.json) ·
+[Gate R measurements](../docs/praos-feasibility.md#settlement-profiles-and-time-budget)
+
+### State, money and Settings
+
+Both profiles adopt every row and funding rule of the financial transition
+table, including full payment and stake credentials. The tagged receipt
+version for v2 is **2**. The provider consumes its one-shot seed and signs
+Issue. The named buyer signs Accept. The provider can sign Cancel for an
+unaccepted Offer at any time on its settlement segment. Anyone can submit
+Claim or Expire for the fixed recipient. The first confirmed spend wins a
+race. The one-shot mint, authentic input, paired terminal burn and unique
+continuation rules below apply to each instance. [Transition table](../protocol/v1/transitions.json) ·
+[Identity and mint](#deployment-and-authentic-state) · [Accounting](#money-authorization-and-races)
+
+The reserve contains exactly 20,000,000 lovelace and one `K0` token. Accept
+pays 3,000,000 to the provider and 2,000,000 to the service. Claim pays the
+beneficiary the entire reserve. Cancel and Expire pay it to the provider.
+The full address, ADA-only value and exactly one tagged output for each
+(version, applied script hash H, payment kind) attribute every payment.
+An explicitly declared top-up belongs to that output's recipient. External
+inputs pay top-ups, fees and change. Two policies can share a beneficiary,
+fee address or certificate. Each policy still requires its own receipts.
+
+Issue and Accept authenticate the unique typed ContractsLibrary Settings
+instance using the NFT, full address, inline current datum and reference
+rules below. Require `paused=false` and agreement among Settings.current,
+D, the deployment attestor and the quoted key. Pin the entire Terms in the
+Active continuation. Exits use those original terms, without consulting
+Settings. Rotate an authority by installing a new deployment with fresh
+Settings and a new D. The old instance can pause admission or close while
+its outstanding policies retain their own claim and expiry paths.
+[ContractsLibrary Settings](#authority-settings-and-chain-identity)
+
+### V2 wire format
+
+The integer, hex, address, CBOR and signature rules in the v1 Data ABI
+also apply to v2. File readers bound certificates and individual deployment
+wire objects to 8 KiB and public release manifests to 64 KiB before decoding. All profile IDs, versions and results are small integer
+enums. Other public wire quantities are canonical decimal strings, except
+the library Settings seed output index (0..65535) and apply delay (a
+nonnegative JavaScript-safe integer in milliseconds). State H is the V3
+hash after applying the *released* v2 program to Deployment then the
+provider seed. The release pins the **unapplied** V3 template hash.
+
+| Type | Plutus Data in field order |
+| --- | --- |
+| Deployment | 0[2, profile, templateHash28, settingsPolicy28, attestorKey32, settlementGenesis32, settlementOriginMs, settlementCheckpointHash32, coveredReset32, systemStartMs, checkpointSlot, checkpointHash32, feeAddress] |
+| Event | 0[2, profile, deploymentId32, settlementGenesis32, coveredReset32, pool28, epoch, firstSlot, endExclusive, vrfKeyHash32, contextDigest32, evidenceDigest32, anchorHash32, 2, attestorKey32, result] |
+| Receipt | 0[2, policyId28, kind, topUpLovelace] |
+| Terms, Offer, Active, Settings.current, MintAction and non-Claim spend actions | Same ordered fields and constructors as the v1 Data ABI |
+| Claim | 2[Event as defined above, signature64] |
+
+D = SHA-256(ASCII `K0NGO/DEPLOY/2` followed immediately by
+`serialiseData(Deployment)`). Sign ASCII `K0NGO/EVENT/2` followed by
+`serialiseData(Event)` using ordinary detached Ed25519. The v2 verifier
+version (the integer before the attestor key) selects the Gate R VRF, E34
+predicate, full native scan and the v2 prospective rule. The reusable fact
+carries the actual effective key hash, SHA-256 of the exact historical
+context bytes, SHA-256 of the complete proof bundle and the selected entropy
+header hash. The context includes the shared observation digest. Its exact
+bytes, including the source version and chain points, must be retained for
+replay. Result 0 means VALID_K_ZERO and 1 means VALID_K_POSITIVE. Verify
+signer and all policy selectors against the applied Deployment and authentic
+Active. Only 0 can authorize a payout. INVALID and INDETERMINATE stay unsigned.
+
+Funding fixes the named pool, epoch, deployment and selection rules. Future
+Set stake, nonce, effective key, anchor and proof digests have no placeholder
+values in the offer. Record policy ID, accepted recipient, quote, payout and
+purchase history per policy, outside the signed fact. The measurement archive
+uses v1 native contexts. The v2 wire fixtures combine them with test-only
+keys and declarations to exercise serialization. [Aiken types and predicates](../on-chain/lib/k0ngo/v2.ak) ·
+[Mesh codecs](../off-chain/src/protocol-v2.ts) · [Go event codec](../evidence/certificate.go) ·
+[Golden vectors](../protocol/v2/vectors.json)
+
+### Release and provider admission
+
+The public manifest has exactly `{deployment, deploymentId, settlement, settings}`.
+`settings` contains the library seed `{txHash, outputIndex}`, proposal/apply
+payment key hash `authKeyHash` and `applyDelay`. Recompute the library's typed
+Settings policy and enterprise address. Authenticate possession of the distinct
+32-byte Ed25519 attestor public key before activating the release. Install
+the expected (profile, D, templateHash, attestorKey) from the release operator
+through an independent trusted channel. Check the entire deployment digest
+and each pin. Allocate separate signing keys and Settings seeds to local, public
+and legacy releases. An operator controls that separation across installations.
+
+For profile 1, `settlement` is exactly `{name:"yaci", blockOneHash}`. Require
+blockOneHash equal to settlementCheckpointHash, the BLAKE2b-256 digest of
+the **original raw Shelley genesis file bytes** equal to settlementGenesis,
+and the real block at canonical height one equal to that checkpoint. Verify
+magic 42, k=100, one-second slots from the integral-second Shelley start and
+the checkpoint's slot/time. Reject either canonical preprod identity pin on
+this profile. For profile 2, `settlement` is exactly `{name:"preprod"}`. Pin
+the preprod Shelley and Byron genesis digests below, security parameter 2,160,
+Byron start 1654041600000 ms, and the canonical height-46 Shelley header at
+slot 86400. settlementOriginMs and settlementCheckpointHash must match this
+Shelley point. For both profiles verify the applicable era and clock cover
+the whole transaction. A Yaci reset requires new public parameters and D.
+An archive missing its original raw genesis cannot establish a new deployment.
+
+Use one trusted settlement connection for canonical history, Settings,
+state UTxOs, signing checks and submission. Recheck its identity, tip, era
+horizon and validity window before signing and submitting. An independently
+pinned local node configuration can provide the genesis digest when a service
+provides only parsed fields. Confirm that its canonical point and the index
+serving the transaction agree. A JSON reserialization cannot reconstruct
+the raw genesis pin. Verify the wallet's full address, chosen inputs and
+testnet network ID. CIP-30 ID 0 alone leaves the specific ledger unknown.
+Plutus receives script parameters, credentials and validity times. A clone
+with identical history, parameters and keys can accept the same signature.
+[Release checks](../off-chain/src/release-v2.ts) · [Wallet network ID](https://cips.cardano.org/cip/CIP-0030)
+
+The v2 CIP-57 blueprint titles are `k0ngo_v2.policy.mint` and
+`k0ngo_v2.policy.spend`, with identical V3 template bytes and parameters
+`k0ngo/v2/Deployment` and `cardano/transaction/OutputReference` in that
+order. MintAction and PolicyDatum use `k0ngo/types` and SpendAction uses
+`k0ngo/v2`. Compare the template hash from the central blueprint against
+the installed pin before using an instance or funding Settings. Release
+admission rejects a missing v2 template and contradictory ledger declarations,
+including the archived preprod-genesis/Yaci manifest. Stage 02 supplies the
+wire implementation and admission predicates. The current project blueprint
+contains the v1 financial handlers. [Blueprint binding](../off-chain/src/contract.ts)
+
+### Clock, purchase and anchor
+
+For E in [3, 2³²−1] use the pinned native Conway clock, magic 731001, f=1/5,
+k=6, 100 ms/slot, S=600E, complete interval [S,S+600). The freeze begins at
+S−120. Write B for the covered systemStartMs. The raw cutoff is B+100(S−1320).
+Both settlement profiles use an integral UTC-second grid. Derive all boundaries
+from the authenticated deployment at Issue **and** Accept.
+
+| Quantity | Derivation |
+| --- | --- |
+| opens | Later of settlementOriginMs and ceil-second(B+100×checkpointSlot) |
+| cutoff T | floor-second(raw cutoff) |
+| settlementCutoffSlot | profile origin slot + (T−settlementOriginMs)/1000 |
+| preprod entropyTargetSlot | 86400 + (T−1655769600000)/1000 + 1 |
+| claimFrom | ceil-second(B+100(S+600)) |
+| claimUntil | claimFrom + profile claim duration |
+
+Require opens < quoteUntilMs ≤ T, with a whole-second quote deadline and
+claimUntil+1000 ≤ 2⁶³−1. Each
+transaction uses a finite, nonempty, grid-aligned interval [lo,hi) on the
+settlement segment. Issue/Accept require opens ≤ lo < hi ≤ quoteUntilMs.
+Claim requires claimFrom ≤ lo < hi ≤ claimUntil. Expire requires
+claimUntil ≤ lo < hi. Cancel permits any such interval. Earlier quote expiry
+never moves the common entropy target. The provider underwrites the fixed
+price on evidence of registration during quoting and bears changes in future
+stake. A usable event requires positive effective Set stake in E.
+
+Precommit the event, pools, number of attempts and release before schedules
+are known. Authenticate the first canonical preprod block whose slot meets the
+entropy target. Its immediate canonical parent has a smaller slot than the
+target. In native E−2, a transaction commits the raw 32-byte hash at metadata
+label 1261456967. The canonical anchor time must be at or before native
+inclusion. Require a later linked native header in the same E−2 interval
+[S−1200,S−600), through the predecessor of its last header, and both epoch
+transitions on the retained checkpoint lineage. Acquire and freeze context
+at one immutable point in E. Wait for epoch end, replay all 600 proofs and
+verify the actual profile depth on canonical preprod before certification.
+
+Verify the transaction and derived Active output on the settlement ledger.
+Its block slot must lie inside its entire lawful transaction range. For Yaci,
+the independent observer must have seen the confirmed Active output on its
+trusted UTC clock at blockTime ≤ observedTime < T. Retain that observation,
+block, transaction, output and reset in the separate policy record and recheck
+canonical membership before certification. Verify each ledger’s parent links
+on that ledger. For public settlement also follow the purchase block through
+the preprod anchor parent. Recheck native and entropy membership after the
+depth wait. Missing or contradictory history cannot produce a certificate.
+A reused fact proves the common event. Evidence that each local purchase was
+observed prospectively resides in its own audit record. The Yaci controller
+can manipulate its clock or forks, and the attestor can withhold or lie.
+[Chain authentication](../docs/evidence.md#prospective-chain-authentication) ·
+[Executable evidence clocks](../evidence/profile_v2.py)
+
+## V1 issued terms
 
 V1 settles on preprod and covers one complete epoch of the controlled chain
 `k0ngo-native-conway`. The script interfaces below are frozen for implementation.
@@ -278,6 +474,6 @@ builder admits an observation within its two-minute build horizon.
 An unsigned expiry can be prepared for the first lawful interval. Signing and
 submission each check the selected chain and current slot again. The CLI
 verifies the confirmed fee, validity, canonical block membership and actual
-outputs. Local rehearsals select a specific Yaci reset independently of the v1
-deployment's preprod certificate domain. [Builder](../off-chain/src/transactions.ts)
+outputs. The archived rehearsal selected a Yaci reset with the v1 preprod certificate
+domain. Release admission now rejects that pairing. [Builder](../off-chain/src/transactions.ts)
 · [CLI usage](../off-chain/README.md)

@@ -1,12 +1,12 @@
 # K0NGO policy transactions
 
-From the root run `just build`. From `off-chain/`, use the policy CLI with a
+From the root run `just build`. From `off-chain/`, use the v1 preprod policy CLI with a
 public release, a policy file and the complete funding address.
 
 ```sh
-npm run policy -- offer --network yaci --release release.json --policy policy.json --payer "$PROVIDER" --out offer.cbor
-npm run policy -- accept --network yaci --release release.json --policy policy.json --payer "$BUYER" --submit
-npm run policy -- cancel --network yaci --release release.json --policy policy.json --payer "$PROVIDER" --submit
+npm run policy -- offer --network preprod --release preprod.json --policy policy.json --payer "$PROVIDER" --out offer.cbor
+npm run policy -- accept --network preprod --release preprod.json --policy policy.json --payer "$BUYER" --submit
+npm run policy -- cancel --network preprod --release preprod.json --policy policy.json --payer "$PROVIDER" --submit
 npm run policy -- claim --network preprod --release preprod.json --policy policy.json --payer "$SPONSOR" --certificate event.json --submit
 npm run policy -- expire --network preprod --release preprod.json --policy policy.json --payer "$SPONSOR" --submit
 ```
@@ -20,8 +20,7 @@ reading the current state to see which transaction consumed it.
 
 **Release file.** Install the release through the operator's trusted channel.
 Its fields are `settlement`, `deployment`, `deploymentId`, `templateHash` and
-`settings`. Settlement is `{"name":"preprod"}` or
-`{"name":"yaci","blockOneHash":"<32-byte block hash>"}`. The `deployment`
+`settings`. V1 requires settlement `{"name":"preprod"}`. The `deployment`
 object has the evidence policy's public shape. Settings contains
 `seedUtxo: {txHash, outputIndex}`, `authKeyHash` and `applyDelay` in milliseconds.
 The client re-derives both the domain and the dedicated typed Settings script.
@@ -57,6 +56,16 @@ data, a wallet-signing method, submission, and confirmation. Browser callers
 supply their own wallet and an operator-backed registration reader for offers.
 [Mesh transaction API](https://meshjs.dev/apis/txbuilder)
 
+## V2 release files
+
+The package exports the v2 wire codecs, time windows and release checks.
+`checkManifestV2` takes the decoded manifest and independently installed
+operator pins. `checkSettlementV2` compares the authenticated provider
+observation with the deployment. `verifyReleaseV2` also requires the matching
+v2 template in the project blueprint. A v1 template or contradictory manifest
+stops admission before policy funding or Settings signing. V2 transaction
+construction requires the v2 financial handlers. [Manifest fields and chain observations](../spec/interfaces.md#release-and-provider-admission)
+
 ## Financial integration
 
 Place node 11.0.1 and CLI 11.0.0.0 from the pinned release on PATH. Run
@@ -67,6 +76,10 @@ pool keys. Set `K0NGO_FINANCIAL_ARTIFACTS` to retain public run files at a
 chosen destination. Each run gets its own subdirectory. For a local replay of
 the same draw, `K0NGO_RETAIN_NATIVE_TEST_STATE=1` retains the operator-only
 native DB and disposable keys under the ignored `evidence/build/` tree.
+
+The archived v1 run used a preprod genesis and Yaci settlement. Release
+admission now rejects that pairing. The local financial suite requires new
+v2 deployment data and builders to exercise the same assertions.
 
 The prospective test fixes epoch 5 and both registered pools before reading
 any schedule. The public preprod entropy block is committed on the native

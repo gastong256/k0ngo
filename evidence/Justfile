@@ -4,7 +4,7 @@ build:
 
 test: build
     go test -mod=readonly -count=1 -v ./...
-    python3 -m unittest -v test_gate test_pipeline test_timing_study
+    python3 -m unittest -v test_gate test_pipeline test_timing_study test_profile_v2
 
 # The release-matched cardano-node and cardano-cli must be on PATH.
 # Use a fresh destination for each independently keyed chain.

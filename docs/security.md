@@ -25,6 +25,26 @@ The root `.env` is the scaffold's public connection interface. Credentials belon
 
 Full collateralization addresses a defined payment obligation, not profitability, all economic manipulation or aggregate exposure. This pilot does not establish trustless verification, zero-knowledge privacy or post-quantum security.
 
+## V2 release authority and settlement identity
+
+The trusted operator installs a profile, deployment ID, template hash and
+attestor public key before admitting any release manifest. A new Settings
+seed, template pin, attestor, native checkpoint, fee address or settlement
+reset changes the deployment digest. Issue and Accept must obtain that
+digest and key from the authenticated Settings NFT. A new authority requires
+a fresh deployment. Every live policy resolves on its snapshot.
+
+A Yaci acceptance and a preprod entropy block have different block histories.
+The observer authenticates each on its ledger and compares their verified
+clocks. It also witnesses the actual local Active output before cutoff.
+Six successors accept a weaker entropy rollback assumption for local tests.
+Public preprod continues to require 2,160. A testnet wallet ID, an endpoint
+label or a self-consistent manifest cannot establish either chain. A cloned
+ledger can verify identical parameters and signatures, and a dishonest
+operator can misreport history or reuse a key. Independent release selection,
+separate keys, validated genesis, canonical checkpoints and per-policy audit
+records define the off-chain trust boundary. [Release admission](../spec/interfaces.md#release-and-provider-admission)
+
 ## V1 authority and payment boundaries
 
 A dedicated, authenticated ContractsLibrary Settings NFT authorizes the

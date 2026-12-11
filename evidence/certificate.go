@@ -31,13 +31,35 @@ type EventV1 struct {
 }
 
 func (e EventV1) SigningBytes() ([]byte, error) {
-	if e.Version != 1 || e.VerifierVersion != 1 || e.Settlement != preprodShelleyGenesis ||
+	if e.Settlement != preprodShelleyGenesis {
+		return nil, errors.New("unsupported v1 settlement")
+	}
+	return e.signingBytes(1, 0)
+}
+
+type EventV2 struct {
+	EventV1
+	Profile uint8 `json:"profile"`
+}
+
+func (e EventV2) SigningBytes() ([]byte, error) {
+	if !profileGenesis(e.Profile, e.Settlement) {
+		return nil, errors.New("unsupported v2 settlement")
+	}
+	return e.signingBytes(2, e.Profile)
+}
+
+func (e EventV1) signingBytes(version, profile uint8) ([]byte, error) {
+	if e.Version != version || e.VerifierVersion != version ||
 		e.Epoch < 3 || e.Epoch > 1<<32-1 || e.First != e.Epoch*600 || e.End != e.First+600 ||
 		e.Result == nil || *e.Result > 1 {
-		return nil, errors.New("unsupported v1 event or incomplete interval")
+		return nil, errors.New("unsupported event or incomplete interval")
 	}
 	// Decode each public byte field before CBOR encoding. Text hex is never signed.
 	values := []any{e.Version}
+	if version == 2 {
+		values = append(values, profile)
+	}
 	addHex := func(label, value string, size int) error {
 		b, err := rawHex(value, size)
 		if err != nil {
@@ -75,5 +97,5 @@ func (e EventV1) SigningBytes() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append([]byte("K0NGO/EVENT/1"), data...), nil
+	return append([]byte(fmt.Sprintf("K0NGO/EVENT/%d", version)), data...), nil
 }

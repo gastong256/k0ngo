@@ -7,7 +7,7 @@ import { readLovelaceBalance, readSettlement, verifyRelease } from "./settlement
 import { nodeRegistration } from "./underwriting.js";
 import { payeeOf, PolicyTransactions, type Prepared } from "./transactions.js";
 
-const usage = "policy <offer|accept|cancel|claim|expire> --network <preprod|yaci> --release FILE --policy FILE --payer ADDRESS [--certificate FILE] [--out FILE] [--submit]";
+const usage = "policy <offer|accept|cancel|claim|expire> --network preprod --release FILE --policy FILE --payer ADDRESS [--certificate FILE] [--out FILE] [--submit]";
 function json(path: string, limit = 65536) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
@@ -112,7 +112,7 @@ async function main() {
 // Third-party exceptions can include wallet data, CBOR and credential-bearing URLs.
 main().catch(err => {
   const message = err instanceof Error ? err.message : "";
-  console.error(message === usage || /^(Build the on-chain blueprint and rebuild the off-chain package|Cannot establish pool registration on the covered lineage|Active Settings do not permit these terms|Public input exceeds the supported file limit|Network and release disagree|Yaci requires both local endpoints|Configure a preprod index or preprod provider credential|Submission needs K0NGO_TEST_WALLET|Expected an owner-only dedicated test wallet file|Claim needs a pipeline certificate|Unique funded state UTxO unavailable or malformed|Transaction window has ended|Claim window has not (expired|opened)|Certificate does not authorize this zero claim)$/.test(message)
+  console.error(message === usage || /^(Build the on-chain blueprint and rebuild the off-chain package|Cannot establish pool registration on the covered lineage|Active Settings do not permit these terms|Public input exceeds the supported file limit|Network and release disagree|V1 deployment requires canonical preprod settlement|Yaci requires both local endpoints|Configure a preprod index or preprod provider credential|Submission needs K0NGO_TEST_WALLET|Expected an owner-only dedicated test wallet file|Claim needs a pipeline certificate|Unique funded state UTxO unavailable or malformed|Transaction window has ended|Claim window has not (expired|opened)|Certificate does not authorize this zero claim)$/.test(message)
     ? message : "Policy command failed. Check the release, provider, wallet, terms and inputs.");
   process.exitCode = 1;
 });

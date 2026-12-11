@@ -1,0 +1,16 @@
+{
+  "protocolVersion": 2,
+  "verifierVersion": 2,
+  "receiptVersion": 2,
+  "financialTransitions": "../v1/transitions.json",
+  "deploymentPrefix": "K0NGO/DEPLOY/2",
+  "eventPrefix": "K0NGO/EVENT/2",
+  "coveredProfile": "k0ngo-native-conway-v1",
+  "entropySource": "preprod",
+  "entropySecurityParam": 2160,
+  "entropyTarget": "firstCanonicalBlockAtOrAfterPreprodFloorOfCutoffPlusOne",
+  "profiles": [
+    { "profile": 1, "settlement": "yaci", "firstSlot": "0", "successors": 6, "claimMs": "900000" },
+    { "profile": 2, "settlement": "preprod", "firstSlot": "86400", "successors": 2160, "claimMs": "86400000" }
+  ]
+}

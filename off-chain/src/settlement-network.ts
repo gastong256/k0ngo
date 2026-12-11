@@ -19,16 +19,28 @@ export type Release = {
   settings: SettingsDeployment;
 };
 
+export function assertV1Settlement(domain: SettlementDomain) {
+  if (domain?.name !== "preprod" || Object.keys(domain).length !== 1) {
+    throw new Error("V1 deployment requires canonical preprod settlement");
+  }
+}
+
+export function assertSettingsPolicy(settings: SettingsDeployment, expected: string) {
+  if (!settings || !/^[0-9a-f]{56}$/.test(settings.authKeyHash) ||
+      !/^[0-9a-f]{64}$/.test(settings.seedUtxo?.txHash) ||
+      !Number.isInteger(settings.seedUtxo.outputIndex) || settings.seedUtxo.outputIndex < 0 ||
+      settings.seedUtxo.outputIndex > 65535 || !Number.isSafeInteger(settings.applyDelay) ||
+      settings.applyDelay < 0 || settingsRefFor(settings, 0).policyId !== expected) {
+    throw new Error("Release disagrees with the authenticated Settings instance");
+  }
+}
+
 export async function verifyRelease(release: Release) {
+  assertV1Settlement(release.settlement);
+  assertSettingsPolicy(release.settings, release.deployment.settingsPolicy);
   if (release.deploymentId !== await deploymentId(release.deployment) ||
-      policyTemplate().hash !== release.templateHash ||
-      !/^[0-9a-f]{56}$/.test(release.settings.authKeyHash) ||
-      !/^[0-9a-f]{64}$/.test(release.settings.seedUtxo.txHash) ||
-      !Number.isInteger(release.settings.seedUtxo.outputIndex) || release.settings.seedUtxo.outputIndex < 0 ||
-      release.settings.seedUtxo.outputIndex > 65535 ||
-      !Number.isSafeInteger(release.settings.applyDelay) || release.settings.applyDelay < 0 ||
-      settingsRefFor(release.settings, 0).policyId !== release.deployment.settingsPolicy) {
-    throw new Error("Release pins disagree with the blueprint, deployment or Settings instance");
+      policyTemplate().hash !== release.templateHash) {
+    throw new Error("Release pins disagree with the blueprint or deployment");
   }
 }
 

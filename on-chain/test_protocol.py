@@ -1,4 +1,4 @@
-"""Run the shared v1 vectors through the pinned compiler and UPLC evaluator."""
+"""Run the versioned wire vectors through the pinned compiler and UPLC evaluator."""
 import json
 from pathlib import Path
 import subprocess
@@ -22,28 +22,29 @@ def address(p):
     return constr(0, payment, constr(0, constr(0, constr(kind, "B #" + stake["hash"]))))
 
 
-class WireVectors(unittest.TestCase):
+class CompiledVectors(unittest.TestCase):
+    module = "k0ngo/types"
+    exports = []
+
     @classmethod
     def setUpClass(cls):
-        cls.v = json.loads(VECTORS.read_bytes())
         cls.scripts = {}
         cls.tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.tmp.cleanup)
-        cls.table = json.loads((VECTORS.parent / "transitions.json").read_bytes())
-        exports = [("k0ngo/types", "receipt_lovelace"), ("k0ngo/wire", "event_message"),
-                   ("k0ngo/wire", "qualifies_zero")]
-        for module, name in exports:
+        cls.definitions = {}
+        for module, name in cls.exports:
             result = subprocess.run(["aiken", "export", "-m", module, "-n", name],
                                     cwd=HERE, check=True, stdout=subprocess.PIPE)
             export = json.loads(result.stdout)
             path = Path(cls.tmp.name) / (name + ".cbor")
             path.write_text(export["compiledCode"])
             cls.scripts[name] = path
-        # Order the named vector fields by the actual compiled Aiken schema.
-        cls.definitions = export["definitions"]
+            # Order named vector fields by the actual compiled schema.
+            cls.definitions.update(export["definitions"])
 
     def record(self, name, value):
-        definition, = self.definitions[f"k0ngo/types/{name}"]["anyOf"]
+        module = "k0ngo/types" if name in ("Terms", "RiskConfig") else self.module
+        definition, = self.definitions[f"{module}/{name}"]["anyOf"]
         fields = []
         for field in definition["fields"]:
             first, *rest = field["title"].split("_")
@@ -53,6 +54,8 @@ class WireVectors(unittest.TestCase):
                 fields.append("B #" + item)
             elif kind == "Int":
                 fields.append(f"I {int(item)}")
+            elif kind == "Bool":
+                fields.append(constr(int(item)))
             elif kind == "cardano~1address~1Address":
                 fields.append(address(item))
             else:
@@ -70,6 +73,16 @@ class WireVectors(unittest.TestCase):
                                f"(con data (B #{sig}))")
         self.assertIn(result, ("(con bool True)", "(con bool False)"))
         return result == "(con bool True)"
+
+
+class WireVectors(CompiledVectors):
+    exports = [("k0ngo/types", "receipt_lovelace"), ("k0ngo/wire", "event_message"), ("k0ngo/wire", "qualifies_zero")]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.v = json.loads(VECTORS.read_bytes())
+        cls.table = json.loads((VECTORS.parent / "transitions.json").read_bytes())
 
     def test_tagged_amounts_from_transition_table(self):
         kinds = ["ProviderPremium", "ServiceFee", "Payout", "ReserveReturn"]
