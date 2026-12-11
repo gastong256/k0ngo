@@ -1,7 +1,7 @@
 {
   "name": "k0ngo-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for k0ngo — importable as a library",
+  "description": "K0NGO v1 blueprint bindings and ContractsLibrary Settings example",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

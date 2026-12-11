@@ -1,7 +1,7 @@
 # Gift card protocol
 
-> Example specification for the gift-card protocol shipped with this project.
-> Replace it with the specification of your own protocol.
+> Historical cardano-init worked example. The active project blueprint implements
+> the [K0NGO v1 policy](interfaces.md).
 
 ## Overview
 

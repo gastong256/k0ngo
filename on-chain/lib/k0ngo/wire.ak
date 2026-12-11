@@ -20,18 +20,24 @@ pub fn valid_payee(address: Address) -> Bool {
   }
 }
 
-pub fn valid_deployment(d: Deployment) -> Bool {
-  and {
-    d.version == 1,
-    d.settlement_genesis == preprod_genesis,
-    bytearray.length(d.settings_policy) == 28,
-    bytearray.length(d.covered_reset) == 32,
-    d.system_start_ms >= shelley_ms,
-    d.system_start_ms <= max_int,
-    d.checkpoint_slot >= 0,
-    d.checkpoint_slot <= max_int,
-    bytearray.length(d.checkpoint_hash) == 32,
-    valid_payee(d.fee_address),
+/// Applied parameters originate outside the ledger. Check the full Data shape
+/// as well as field values before admitting the deployment to new business.
+pub fn valid_deployment(d: Data) -> Bool {
+  if d is Deployment {
+    and {
+      d.version == 1,
+      d.settlement_genesis == preprod_genesis,
+      bytearray.length(d.settings_policy) == 28,
+      bytearray.length(d.covered_reset) == 32,
+      d.system_start_ms >= shelley_ms,
+      d.system_start_ms <= max_int,
+      d.checkpoint_slot >= 0,
+      d.checkpoint_slot <= max_int,
+      bytearray.length(d.checkpoint_hash) == 32,
+      valid_payee(d.fee_address),
+    }
+  } else {
+    False
   }
 }
 

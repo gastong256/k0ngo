@@ -12,10 +12,11 @@ the coverage. The payment is agreed in advance and can differ from the operator'
 ## Project status
 
 A native Conway experiment verified zero and 124 eligible slots for two pools in
-the same 600-slot epoch. The v1 interfaces now fix the policy transitions,
-quote, purchase cutoff and signed event bytes. Coverage validators, prospective
-purchase and preprod deployment remain pending. The gift-card and Settings example supplies the
-application scaffold. [Native evidence and reproduction](docs/praos-feasibility.md) · [V1 interface contract](spec/interfaces.md)
+the same 600-slot epoch. The v1 Aiken policy now enforces issuance, acceptance,
+cancellation, claim and expiry. The contract suite evaluates the compiled mint
+and spend handlers with signed test vectors. Prospective purchase, the financial
+transaction flow and preprod settlement still need chain confirmation.
+[Native evidence](docs/praos-feasibility.md) · [V1 interface](spec/interfaces.md) · [Contract checks](spec/invariants.md#v1-verification)
 
 ## How a policy would work
 
@@ -105,19 +106,24 @@ network-specific `DEMETER_API_KEY`. Supply credentials through the process envir
 or the ignored `off-chain/.env.local` file. Existing environment variables take
 precedence. [Off-chain configuration template](off-chain/.env.example)
 
-### Generated gift-card and Settings example
+### Policy binding and Settings
 
-The gift card locks ADA and mints a token. Redemption burns the token and reads a
-ContractsLibrary Settings reference input. The `pause_protocol` flag blocks redemption
-while set. The Settings validator ships precompiled in `@contracts-library/meshjs`,
-outside the project blueprint. ContractsLibrary is beta and unaudited.
-[ContractsLibrary](https://github.com/input-output-hk/contracts-library)
+The project blueprint exposes `k0ngo.policy.mint` and `k0ngo.policy.spend`.
+Both use the same script parameterized by deployment and provider seed. The
+Mesh package checks the template pin and derives the instance policy ID, token
+unit and enterprise address. [Mesh binding](off-chain/src/contract.ts)
 
-On the persistent devnet, use `just -f off-chain/Justfile` followed by the recipe
-and its arguments. Run `settings-init` to save the deployment in `off-chain/settings.json`,
-then `create <name> <lovelace>` to lock a gift. The Settings owner can call `pause`
-and `unpause`. Use the transaction hash returned by `create` in
-`redeem <create-tx-hash>` to release the gift. [Off-chain recipes](off-chain/Justfile)
+Issue and Accept read the dedicated ContractsLibrary Settings NFT. Active
+policies retain their attestor and beneficiary through pause, rotation and
+closure. The strict devnet test uses the separately supplied library script
+to launch, pause and rotate a disposable v1 Settings instance. ContractsLibrary
+is beta and unaudited. [Settings test](off-chain/src/contract.integration.test.ts) · [ContractsLibrary](https://github.com/input-output-hk/contracts-library)
+
+The scaffold's `settings-init`, `pause` and `unpause` CLI recipes still operate
+its standalone pause-only example. Its reader checks the flag's exact shape.
+K0NGO admission requires the v1 deployment
+ID and attestor key in Settings. The original gift-card design is retained for
+scaffold provenance. [V1 Settings ABI](spec/interfaces.md#authority-settings-and-chain-identity) · [Original example](spec/giftcard.md)
 
 ## Developer
 

@@ -27,7 +27,7 @@ pub fn schedule(deployment: Deployment, epoch: Int) -> Option<Windows> {
     epoch >= 3,
     epoch <= 4_294_967_295,
     opens < cutoff,
-    claim_until <= max_int,
+    claim_until + 1000 <= max_int,
   } {
     Some(Windows { opens, cutoff, claim_from, claim_until })
   } else {

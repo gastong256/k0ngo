@@ -1,20 +1,17 @@
 # On-chain component (Aiken + contracts-library, beta)
 # Part of k0ngo
 #
-# The Settings validator the gift card reads is not built here: it ships
-# precompiled in @contracts-library/meshjs. Deploy and update it from the
-# off-chain component (from the project root):
-#   just -f off-chain/Justfile settings-init
-#   just -f off-chain/Justfile pause
-#   just -f off-chain/Justfile unpause
+# K0NGO reads the dedicated typed Settings NFT on Issue and Accept. The
+# ContractsLibrary Settings validator ships separately in @contracts-library/meshjs.
 
 build:
     @aiken build
     @cp -f plutus.json ../blueprint/plutus.json
 
-test:
+test: build
     @aiken check
-    @python3 test_protocol.py
+    @python3 -B test_protocol.py
+    @python3 -B test_policy.py
 
 clean:
     @rm -rf build/

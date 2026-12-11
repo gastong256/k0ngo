@@ -21,30 +21,54 @@ These are required properties, not claims that tests have passed. Tests must exe
 
 Implementation reviews must also examine economic overcoverage and aggregate exposure. Unique policy identity prevents duplicate spending; it does not resolve those business risks.
 
-## V1 checks and remaining ledger evidence
+## V1 verification
 
-Run `just test-evidence`, `just test-on-chain`, and
-`cd off-chain && npm test -- src/protocol.test.ts` from a checkout with the
-pinned tools and installed npm dependencies. The on-chain component test
-evaluates the shared JSON vectors with `aiken export` and `aiken uplc eval`.
-The table distinguishes what those checks exercise from what a financial
-validator or confirmed transaction still needs to establish.
+`just test-on-chain` builds the blueprint, runs the Aiken checks, then evaluates
+the frozen byte vectors and the applied program in the Aiken CEK evaluator.
+The policy fixtures use two distinct seeds and the real V3 script hashes
+derived by applying the shared Deployment and each seed. Each witness sees
+the whole transaction, including other instances' inputs and payments.
+`just test-off-chain` checks the Mesh binding. `just test-evidence` replays the
+captured native evidence. The strict root test also runs the Settings smoke
+test against a disposable Yaci node. [Applied policy tests](../on-chain/test_policy.py) · [Context fixtures](../on-chain/policy_context.py) · [Wire vectors](../on-chain/test_protocol.py)
 
-| ID | Executable check for this interface | Ledger or operational evidence still required |
+| ID | Exercised property | Remaining chain or operational evidence |
 | --- | --- | --- |
-| KNG-01 | Native replay verifies both complete reference schedules. Signed positive and zero facts have different claim results. | Prospective observation for an accepted policy |
-| KNG-02 | Native missing/truncated/context cases and unsigned status codes. Wire mutations reject unknown result and altered bytes. | Signing service refuses all inconclusive inputs |
-| KNG-03 | Native historical Set, key, nonce, positive stake and slot coverage checks. Go matches context and proof digests to the shared facts. | Attestor authenticates the later lineage and anchor |
-| KNG-04 | Transition rows balance principal, preserve C, and split P into separately tagged obligations. Receipt cases include top-up and underpayment. | Ledger minimums, fees and confirmed balances |
-| KNG-05 | Table checks one issue, one-token continuation and a burn for every terminal row. | Actual one-shot seed, authentic state and double-spend checks |
-| KNG-06 | Mesh reproduces both state datums with identical Terms. Aiken signature checks bind the snapshotted policy facts. | Exact continuation and rejection of every financial mutation |
-| KNG-07 | Two IDs and identical recipient credentials require distinct receipts. Tests reject missing, duplicate, short and stake-mismatched payments. | Two real script instances and ledger outputs |
-| KNG-08 | Aiken refuses a forged late quote even in an early interval, a substituted clock and a cutoff-straddling transaction. Both clock implementations match Gate R. | Timely confirmed acceptance and future entropy inclusion |
-| KNG-09 | Boundary tests use the entire finite interval. The table admits cancellation only from Offer and expiry only from Active. | Races and terminal burns on ledger |
-| KNG-10 | Go, Mesh and evaluated Plutus agree on signed bytes. Every signed field and the signature have negative vectors. | Authorized issuance following native verification |
-| KNG-11 | The Aiken admission helper checks strict Settings identity, address, current D and key. Malformed keys and payees fail. Valid signed facts fail under a different expected key or deployment. | Settings launch and confirmed rotation on ledger |
-| KNG-12 | The table marks all exits independent of Settings. Aiken checks the genuine Settings datum shape for new risk and verifies the event using accepted terms alone. | Claim, expiry and cancellation with Settings paused/closed |
-| KNG-13 | The fixture uses only public VRF/context digests, an ephemeral test public key and signatures. Historical replay needs no spending or signing secret. | Operational key custody, permissions and log inspection |
-| KNG-14 | Shared vectors, profile clock, provider wrong-chain, era and unavailable-response tests. | Connected provider, wallet, frontend and deployed script identity |
+| KNG-01 | Native replay checks both complete schedules. `test_exact_signed_zero_and_fail_closed_redeemer_decoding` rejects a genuinely signed positive result for matching terms. | Prospective observation for an accepted policy |
+| KNG-02 | Native replay rejects missing or malformed evidence. Unknown results and missing or malformed signatures cannot authorize the Claim handler. | Signing service refuses every inconclusive input |
+| KNG-03 | Native replay verifies Set, registration, effective key, positive stake and all slots. Go binds the context and proof digests to both facts. | Attestor authenticates the later lineage and anchor |
+| KNG-04 | `test_state_authenticity_on_issue_continuation_and_both_exit_purposes` requires exactly C and one token. Receipt tests vary top-ups, amounts, assets and output order. | Ledger minima, fees and confirmed balances |
+| KNG-05 | Seed consumption, full provider address, mint quantities, input reference, exact state value, unique continuation and paired terminal purposes have compiled-program tests. The replay case tries to use a payout as a new Active input. | Confirmed UTxO consumption and competing submissions |
+| KNG-06 | `test_accept_keeps_every_term_and_requires_the_named_buyer` mutates every term individually. Claim and Expire pay the complete snapshotted address. | Confirmed immutable continuation |
+| KNG-07 | `test_two_instances_cannot_share_premium_fee_or_payout` uses one recipient for all obligations, two applied scripts and a common signed fact. A duplicated tag, wrong stake credential or payment for only one instance fails. | Confirmed tagged outputs and balances |
+| KNG-08 | Issue and Accept reject a late quote even in an early transaction. Seeded interval tests vary endpoints around each boundary. Raw parameter tests check Deployment and seed shape even with a matching authority digest. | Timely confirmed acceptance and future entropy inclusion |
+| KNG-09 | The last valid claim and first valid expiry use adjacent half-open intervals. Straddling ranges, cancellation of Active and claim/expiry of Offer fail. The last admitted schedule has room for a finite expiry interval. | Real accept/cancel and claim/expiry races |
+| KNG-10 | Go, Mesh and evaluated Plutus agree on signed bytes. Compiled Claim rejects each signed-field/signature mutation, malformed redeemers, a signed positive fact and valid bytes for different policy terms. | Authorized issuance following native verification |
+| KNG-11 | Issue and Accept require a unique, genuine Settings reference, its current D and its matching key. The Yaci Settings test reads back the datum through launch, proposal and application, then checks that the confirmed close consumes that reference and returns no NFT. | Authenticated preprod deployment and operator pinning |
+| KNG-12 | `test_settings_admit_new_risk_and_leave_all_exits_live` runs the terminal spend and burn with paused, changed or absent Settings. | Confirmed policy exits after pause, rotation and closure |
+| KNG-13 | Wire fixtures carry public keys and signatures. The Settings smoke test generates separate ephemeral attestor keys and a disposable spending wallet. | Operational key custody and log inspection |
+| KNG-14 | Mesh and Aiken derive the applied policy ID from the central blueprint. Mesh checks handler names, parameter order, template pin and full enterprise address. The standalone package handles an absent blueprint. | Connected wallet and released deployment identity |
 
-[Native replay](../evidence/test_gate.py) · [Go certificate tests](../evidence/certificate_test.go) · [Plutus wire tests](../on-chain/test_protocol.py) · [Time tests](../on-chain/lib/k0ngo/windows.test.ak) · [Mesh interface tests](../off-chain/src/protocol.test.ts)
+The applied-policy tests use synthetic ledger contexts and the stage 02 signed
+fixtures. A positive result establishes that the compiled script authorizes
+that context. The ledger enforces unique consumption of real UTxOs, value
+conservation, witnesses, fees and minimum output ADA. The 1/1 attestor
+authenticates the native history. [Time checks](../on-chain/lib/k0ngo/windows.test.ak) · [Native replay](../evidence/test_gate.py) · [Mesh bindings](../off-chain/src/contract.test.ts)
+
+### Transaction feasibility
+
+For the v1 vector deployment and either test seed, the Aiken CBOR program is
+7,721 bytes applied and 7,485 bytes before application. A single policy uses
+one script witness for both spending and burning. The highest single-policy
+CPU use in the fixture is Claim at 385,494,617 steps for both purposes.
+Accept uses the most memory at 940,532 units. The two-instance Accept uses
+853,273,506 steps and 2,233,800 memory units. The test prints each measured
+path, including every terminal burn, using the pinned Aiken evaluator's cost model.
+
+Preprod epoch 330 allowed 16,384 transaction bytes, 10,000,000,000 steps and
+17,500,000 memory units. Two inline scripts of the measured size leave about
+942 bytes for the rest of the transaction. In the two-policy Accept fixture,
+the two Active datums and four receipt datums already occupy 850 bytes before
+addresses, values or inputs. That batch needs reference scripts or separate
+transactions. A final size, fee and budget require the balanced transaction
+and its applicable protocol parameters. [Epoch 330 parameters](https://preprod.koios.rest/api/v1/epoch_params?epoch_no=eq.330&select=epoch_no,max_tx_size,max_tx_ex_mem,max_tx_ex_steps)

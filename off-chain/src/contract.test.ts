@@ -1,73 +1,59 @@
+import { readFileSync } from "node:fs";
+import { deserializeAddress } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
+import { bundledBlueprint, derivePolicy, policyTemplate, type Blueprint } from "./contract.js";
+import type { DeploymentV1 } from "./protocol.js";
 
-import {
-  getBundledValidators,
-  GiftCardContract,
-  hasBundledBlueprint,
-  type SettingsRef,
-} from "./contract.js";
-import { settingsRefFor } from "./settings.js";
+const vector = JSON.parse(readFileSync(new URL("../../protocol/v1/vectors.json", import.meta.url), "utf8"));
+const deployment: DeploymentV1 = { ...vector.deployment,
+  systemStartMs: BigInt(vector.deployment.systemStartMs), checkpointSlot: BigInt(vector.deployment.checkpointSlot) };
+const seed = { txHash: "11".repeat(32), outputIndex: 0 };
 
-// The blueprint is bundled before tests run (the npm "pretest" hook calls
-// scripts/bundle-blueprint.mjs), so these run only once the on-chain component
-// has been built. They need no wallet or network — script parameterisation and
-// address derivation are pure.
-const bundled = hasBundledBlueprint();
+it("gives build guidance when the blueprint is absent", () => {
+  expect(() => policyTemplate(null)).toThrow(/Build the on-chain blueprint/);
+});
 
-// A throwaway seed UTxO — script derivation is pure, so any well-formed
-// reference works for an offline test.
-const SEED_UTXO = {
-  txHash: "0000000000000000000000000000000000000000000000000000000000000000",
-  outputIndex: 0,
-};
-
-function settingsRef(outputIndex: number): SettingsRef {
-  return settingsRefFor(
-    {
-      seedUtxo: { ...SEED_UTXO, outputIndex },
-      authKeyHash: "00000000000000000000000000000000000000000000000000000000",
-      applyDelay: 0,
-    },
-    0,
-  );
-}
-
-function offlineContract(settings: SettingsRef): GiftCardContract {
-  return new GiftCardContract({
-    // Pure derivation does not touch these; cast for the offline test.
-    provider: undefined as never,
-    wallet: undefined as never,
-    network: "preview",
-    settings,
-  });
-}
-
-describe("GiftCard off-chain", () => {
-  it.runIf(bundled)("bundles both validators from the blueprint", () => {
-    const { giftCard, redeem } = getBundledValidators();
-    expect(giftCard.length).toBeGreaterThan(0);
-    expect(redeem.length).toBeGreaterThan(0);
+describe.runIf(bundledBlueprint)("K0NGO CIP-57 bindings", () => {
+  it("derives a common minting ID and enterprise spending address from the applied bytes", () => {
+    const { hash } = policyTemplate();
+    const a = derivePolicy(deployment, seed, hash);
+    const b = derivePolicy(deployment, { ...seed, outputIndex: 1 }, hash);
+    expect(a.policyId).toMatch(/^[0-9a-f]{56}$/);
+    expect(a.script.version).toBe("V3");
+    expect(a.unit).toBe(a.policyId + "4b30");
+    expect(a.address).toMatch(/^addr_test1/);
+    expect(deserializeAddress(a.address)).toMatchObject({ scriptHash: a.policyId, stakeCredentialHash: "" });
+    expect(b.policyId).not.toBe(a.policyId);
+    expect(b.address).not.toBe(a.address);
+    const changed = derivePolicy({ ...deployment, settingsPolicy: "ad".repeat(28) }, seed, hash);
+    expect(changed.policyId).not.toBe(a.policyId);
+    console.log("Mesh applied IDs, synthetic seeds 0 and 1:", a.policyId, b.policyId);
   });
 
-  it.runIf(bundled)(
-    "derives a policy id and redeem address from the bundled blueprint",
-    () => {
-      const scripts = offlineContract(settingsRef(0)).getScripts("hello world", SEED_UTXO);
+  it("rejects an unrecognized template and malformed seed", () => {
+    const { hash } = policyTemplate();
+    expect(() => derivePolicy(deployment, seed, "00".repeat(28))).toThrow(/template hash/);
+    for (const outputIndex of [-1, 65536, 0.1, NaN]) {
+      expect(() => derivePolicy(deployment, { ...seed, outputIndex }, hash)).toThrow(/seed/);
+    }
+    expect(() => derivePolicy(deployment, { ...seed, txHash: "gg".repeat(32) }, hash)).toThrow(/seed/);
+    expect(derivePolicy(deployment, { ...seed, outputIndex: 65535 }, hash).unit).toHaveLength(60);
+  });
 
-      // Policy id is a 28-byte blake2b-224 hash → 56 hex chars.
-      expect(scripts.policyId).toMatch(/^[0-9a-f]{56}$/);
-      // Preview/preprod script addresses are bech32 with the `addr_test` HRP.
-      expect(scripts.redeemAddress.startsWith("addr_test")).toBe(true);
-      // The asset unit is policy id + hex token name ("hello world").
-      expect(scripts.unit).toBe(scripts.policyId + "68656c6c6f20776f726c64");
-    },
-  );
-
-  it.runIf(bundled)("binds the redeem address to the Settings instance", () => {
-    const a = offlineContract(settingsRef(0)).getScripts("hello world", SEED_UTXO);
-    const b = offlineContract(settingsRef(1)).getScripts("hello world", SEED_UTXO);
-    // Same mint policy, different redeem script: the settings are a parameter.
-    expect(b.policyId).toBe(a.policyId);
-    expect(b.redeemAddress).not.toBe(a.redeemAddress);
+  it("refuses title collisions, ABI drift, mismatched programs and a false blueprint hash", () => {
+    const changes = [
+      (bp: Blueprint) => { bp.validators.push(bp.validators[0]); },
+      (bp: Blueprint) => { bp.validators[0].title = "other.policy.mint"; },
+      (bp: Blueprint) => { bp.validators[1].parameters!.reverse(); },
+      (bp: Blueprint) => { bp.validators[0].parameters![0].schema.$ref = "#/definitions/Data"; },
+      (bp: Blueprint) => { bp.validators[1].compiledCode = "40"; },
+      (bp: Blueprint) => { bp.validators[0].hash = "aa".repeat(28); },
+      (bp: Blueprint) => { bp.preamble.plutusVersion = "v2"; },
+    ];
+    for (const change of changes) {
+      const bp = structuredClone(bundledBlueprint!);
+      change(bp);
+      expect(() => policyTemplate(bp)).toThrow();
+    }
   });
 });

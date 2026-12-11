@@ -91,6 +91,13 @@ it("derives the Gate R cutoff and rounds both preprod clock boundaries conservat
 });
 
 // Exercise the normative table against independent reserve and state-token conservation.
+it("leaves a representable whole second for expiry at the time bound", () => {
+  const lastSecond = ((1n << 63n) - 1n) / 1000n * 1000n;
+  const unusableStart = lastSecond - 360000n - 172800000n;
+  expect(policyWindows({ ...d, systemStartMs: unusableStart - 1000n }, 5n).claimUntil).toBe(lastSecond - 1000n);
+  expect(() => policyWindows({ ...d, systemStartMs: unusableStart }, 5n)).toThrow(/bounds/);
+});
+
 type Payment = { kind: PaymentKind; recipient: "provider" | "beneficiary" | "deploymentFeeAddress"; amount: string };
 type Transition = { action: string; input: string; output: string | null; mint: number; signer: string;
   settings: string; window: string; certificate?: string; reserveIn: string; reserveOut: string;

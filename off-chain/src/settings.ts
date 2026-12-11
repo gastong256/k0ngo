@@ -4,6 +4,7 @@ import {
   deserializeAddress,
   deserializeDatum,
   type IFetcher,
+  type ISubmitter,
   mConStr0,
   mConStr1,
   networkConfig,
@@ -26,21 +27,14 @@ import {
   settingsTypedScript,
 } from "@contracts-library/meshjs";
 
-import { findSettingsUtxo, type GiftCardProvider, type SettingsRef } from "./contract.js";
+// The scaffold's pause-only administration example uses the library-supplied
+// Settings validator. K0NGO new risk requires the v1 payload in protocol.ts.
+export type SettingsRef = { policyId: string; tokenName: string; address: string };
 
-// Version note: @contracts-library/meshjs (package.json) ships the Settings
-// validator that the on-chain code reads through contracts-library-aiken
-// (../on-chain/aiken.toml). Bump the two together.
-//
-// The protocol's Settings instance, driven through @contracts-library/meshjs
-// (beta). It holds one value, `{ pause_protocol: Bool }`, that the gift card's
-// `redeem` validator reads. Changing it takes two transactions: `propose` writes
-// the new value as pending, and `apply` makes it current once `applyDelay` ms
-// have passed since the proposal's validity window closed. The library gives
-// each transaction as Mesh `TxBuilder` parts; this module builds them, the same
-// way ./contract.ts builds the gift-card transactions.
-//
-// Like ./contract.ts, this module has no Node-only dependencies.
+export async function findSettingsUtxo(fetcher: IFetcher, settings: SettingsRef): Promise<UTxO | undefined> {
+  const utxos = await fetcher.fetchAddressUTxOs(settings.address, settings.policyId + settings.tokenName);
+  return utxos.find((u) => u.output.plutusData !== undefined);
+}
 
 /**
  * How long a propose transaction stays valid. It must outlast block production
@@ -61,7 +55,7 @@ export async function chainTime(fetcher: IFetcher): Promise<number> {
 /**
  * Everything needed to re-derive a Settings instance: its one-shot seed UTxO,
  * the key that may propose and apply changes, and the apply delay. Persist it
- * (see `saveDeployment` in ./node.ts); gift cards are bound to it.
+ * (see `saveDeployment` in ./node.ts).
  */
 export type SettingsDeployment = {
   seedUtxo: { txHash: string; outputIndex: number };
@@ -97,7 +91,7 @@ export function settingsScriptFor(deployment: SettingsDeployment) {
   return settingsTypedScript(settingsParams(deployment));
 }
 
-/** The settings NFT and address the gift card's `redeem` validator reads. */
+/** The Settings NFT and full enterprise address of this deployment. */
 export function settingsRefFor(
   deployment: SettingsDeployment,
   networkId: number,
@@ -134,8 +128,11 @@ function constrIndex(value: PlutusJson | undefined): number | null {
 }
 
 function decodePaused(value: PlutusJson | undefined): boolean {
-  const flag = constrIndex(value?.fields?.[0]);
-  if (constrIndex(value) !== 0 || (flag !== 0 && flag !== 1)) {
+  const bool = value?.fields?.[0];
+  const flag = constrIndex(bool);
+  // A v1 RiskConfig is also constructor zero, with three fields of its own.
+  if (constrIndex(value) !== 0 || value?.fields?.length !== 1 ||
+      bool?.fields?.length !== 0 || (flag !== 0 && flag !== 1)) {
     throw new Error("Settings value is not a ProtocolSettings record");
   }
   return flag === 1;
@@ -180,9 +177,9 @@ function paymentKeyHash(address: string): string {
 export type SettingsInput = {
   /**
    * Reads chain state (UTxOs, protocol parameters, cost models) and submits.
-   * Give the wallet the same provider object (see `GiftCardProvider`).
+   * Give the wallet the same provider object.
    */
-  provider: GiftCardProvider;
+  provider: IFetcher & ISubmitter;
   /** The wallet that pays, signs, and holds the key that may change Settings. */
   wallet: TxWallet;
   /**

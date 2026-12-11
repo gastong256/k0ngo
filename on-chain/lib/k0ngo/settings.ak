@@ -25,6 +25,7 @@ pub fn permits_new_risk(d: Deployment, t: Terms, tx: Transaction) -> Bool {
     },
   )
   expect reference.output.address == address.from_script(d.settings_policy)
+  expect assets.lovelace_of(reference.output.value) > 0
   expect reference.output.reference_script == None
   expect InlineDatum(data) = reference.output.datum
   expect settings: library.SettingsDatum = data

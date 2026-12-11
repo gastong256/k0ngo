@@ -2,7 +2,7 @@
 
 V1 settles on preprod and covers one complete epoch of the controlled chain
 `k0ngo-native-conway`. The script interfaces below are frozen for implementation.
-The current generated blueprint still contains the gift-card worked example.
+The generated project blueprint exposes the v1 mint and spend handlers.
 [Executable types](../on-chain/lib/k0ngo/types.ak) · [Mesh bindings](../off-chain/src/protocol.ts) · [Transition table](../protocol/v1/transitions.json)
 
 ## Deployment and authentic state
@@ -186,7 +186,8 @@ transaction** if its quote carries a later limit.
 | claimUntil | claimFrom + 172,800,000 ms (48 hours) |
 
 Require systemStartMs ≥ 1655769600000, a usable checkpoint before cutoff and
-all final times within the integer bound. Branch checks consume the **whole**
+all final times within the integer bound, including the exclusive upper bound
+of the first one-second expiry interval. Branch checks consume the **whole**
 finite, nonempty Plutus V3 interval [lo, hi) with millisecond endpoints on the
 preprod second grid. Issue/Accept require opens ≤ lo < hi ≤ quoteUntilMs.
 Claim requires claimFrom ≤ lo < hi ≤ claimUntil. Expire requires claimUntil ≤

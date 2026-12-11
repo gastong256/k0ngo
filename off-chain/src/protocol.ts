@@ -201,6 +201,7 @@ export function policyWindows(d: DeploymentV1, epoch: bigint) {
   const cutoff = ((d.systemStartMs + (first - 1320n) * 100n) / 1000n) * 1000n;
   const claimFrom = ceilSecond(d.systemStartMs + (first + 600n) * 100n);
   const claimUntil = uint(claimFrom + 172800000n);
+  uint(claimUntil + 1000n); // The first finite expiry interval must also fit.
   if (opens >= cutoff) throw new Error("Checkpoint leaves no purchase window");
   const invalidHereafter = 86400n + (cutoff - preprodShelleyMs) / 1000n;
   return { opens, cutoff, invalidHereafter, anchorSlot: invalidHereafter + 1n, claimFrom, claimUntil };

@@ -1,6 +1,7 @@
 import { mConStr0, serializeData } from "@meshsdk/core";
 import { settingsDatumToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
+import { riskSettingsData } from "./protocol.js";
 
 import {
   decodeSettings,
@@ -59,6 +60,18 @@ describe("ProtocolSettings off-chain", () => {
       "Mesh",
     );
     expect(decodeSettings(cbor).state).toEqual({ paused: false, pending: null });
+  });
+
+  it("refuses v1 risk configurations in the pause-only admin reader", () => {
+    for (const paused of [false, true]) {
+      const risk = riskSettingsData(paused, "ab".repeat(32), "cd".repeat(32));
+      for (const datum of [
+        { current: risk, next: null, nextApply: null },
+        { current: protocolSettingsData(false), next: risk, nextApply: 1_700_000_000_000 },
+      ]) {
+        expect(() => decodeSettings(serializeData(settingsDatumToData(datum)))).toThrow(/ProtocolSettings/);
+      }
+    }
   });
 
   it("rejects a value that is not a ProtocolSettings record", () => {

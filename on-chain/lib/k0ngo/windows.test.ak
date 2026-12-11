@@ -88,6 +88,19 @@ test gate_r_clock_and_conservative_rounding() {
   }
 }
 
+test every_admitted_schedule_leaves_a_finite_expiry_range() {
+  let last_second = max_int / 1000 * 1000
+  let unusable_start = last_second - 360_000 - 172_800_000
+  let d = deployment()
+  let last_usable = Deployment { ..d, system_start_ms: unusable_start - 1000 }
+  expect Some(w) = schedule(last_usable, 5)
+  and {
+    w.claim_until + 1000 == last_second,
+    fits(finite(w.claim_until, last_second), w.claim_until, max_int),
+    schedule(Deployment { ..d, system_start_ms: unusable_start }, 5) == None,
+  }
+}
+
 test purchase_recomputes_quote_limit_even_when_tx_is_early() {
   let d = deployment()
   let t = quote(d)
