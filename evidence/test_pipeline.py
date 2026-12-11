@@ -1,0 +1,322 @@
+"""Public CLI and source boundary tests using the retained native attestation cases."""
+
+import copy
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+from formats import HERE, Invalid, Unavailable, digest, encoded, native, parse
+import pipeline
+from policy_binding import applied_policy
+from settlement import Preprod, preprod_slot
+from test_index import responses
+
+CASES = HERE / "fixture/pipeline"
+VECTORS = parse((HERE.parent / "protocol/v1/vectors.json").read_bytes())
+NAMES = {
+    "context.json",
+    "policy.json",
+    "observation.json",
+    "pins.json",
+    "proofs.slots",
+    "certificate.json",
+    "sha256.json",
+}
+
+
+class Attestation(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.scope = self.root / "authority"
+        (self.scope / "frozen").mkdir(parents=True)
+        self.select("small")
+        self.cert = self.root / "incoming.json"
+        self.denied = self.root / "issued.json"
+
+    def select(self, name):
+        self.case = CASES / name
+        self.proofs = self.case / "proofs.slots"
+        shutil.copyfile(self.case / "policy.json", self.scope / "policy.json")
+        for f in ("context.json", "observation.json", "pins.json"):
+            shutil.copyfile(self.case / f, self.scope / "frozen" / f)
+
+    def command(self, *args, code=0):
+        env = {**os.environ, "K0NGO_AUTHORITY": str(self.scope)}
+        env.pop("K0NGO_ATTESTOR_KEY", None)
+        proc = subprocess.run(
+            ["python3", HERE / "pipeline.py", *args], env=env, capture_output=True, timeout=35
+        )
+        self.assertEqual(proc.returncode, code, (args[0], proc.stdout))
+        self.assertFalse(proc.stderr)
+        result = parse(proc.stdout)
+        if code:
+            self.assertEqual(result["outcome"], {2: "INVALID", 3: "INDETERMINATE"}[code])
+            self.assertFalse(self.denied.exists())
+        return result
+
+    def test_both_full_scans_certificates_and_portable_archives(self):
+        measured = parse((CASES / "measurements.json").read_bytes())["cases"]
+        for name, want in (("small", "VALID_K_ZERO"), ("large", "VALID_K_POSITIVE")):
+            self.select(name)
+            r = self.command("verify", self.proofs)
+            self.assertEqual(
+                (r["outcome"], r["slotsChecked"], len(r["eligibleSlots"])),
+                (want, 600, measured[name]["eligible"]),
+            )
+            self.assertEqual(r["evidenceDigest"], digest(self.proofs.read_bytes()))
+            self.assertEqual(r["contextDigest"], digest((self.case / "context.json").read_bytes()))
+            c = self.command("inspect", self.proofs, self.case / "certificate.json")
+            out = self.root / name
+            self.command("export", self.proofs, out, self.case / "certificate.json")
+            self.assertEqual(set(f.name for f in out.iterdir()), NAMES)
+            self.assertEqual(self.command("import", out), c)
+            for k, h in parse((out / "sha256.json").read_bytes()).items():
+                self.assertEqual(h, digest((out / k).read_bytes()))
+            self.assertEqual(digest((out / "certificate.json").read_bytes()), c["certificateSha256"])
+
+    def test_invalid_proofs_and_positive_suffix_cannot_issue(self):
+        source = self.proofs.read_bytes()
+        bad = self.root / "bad.slots"
+        for name, b in {
+            "wrong version": b"K0NGO-R2" + source[8:],
+            "wrong context": source[:8] + bytes(32) + source[40:],
+            "missing": source[:-88],
+            "duplicate": source[:128] + source[40:128] + source[216:],
+            "altered slot": source[:-88] + bytes(8) + source[-80:],
+            "trailing": source + b"\0",
+            "altered proof": source[:-80] + bytes(80),
+        }.items():
+            with self.subTest(name):
+                bad.write_bytes(b)
+                self.command("attest", bad, self.denied, code=2)
+        self.select("large")
+        b = self.proofs.read_bytes()
+        bad.write_bytes(b[:-80] + bytes(80))
+        self.command("attest", bad, self.denied, code=2)
+
+    def test_claimant_cannot_select_signing_bytes_authority_or_node(self):
+        for fields in (
+            {"isZero": True},
+            {"messageHex": "00"},
+            {"contextUrl": "http://127.0.0.1"},
+            {"attestorKey": "fc" * 32},
+            {"totalActiveStake": 1},
+            {"epochNonce": "00" * 32},
+        ):
+            self.cert.write_bytes(encoded(fields))
+            self.command("attest", self.cert, self.denied, code=2)
+            self.command("attest", self.proofs, self.denied, *fields.keys(), code=2)
+        self.command("attest", self.proofs, self.denied, code=3)  # no provider configuration
+        self.command("verify", self.root / "missing", code=3)
+        self.command("verify", self.root, code=3)
+        os.mkfifo(self.root / "pipe")
+        self.command("verify", self.root / "pipe", code=3)
+
+    def test_untrusted_archive_cannot_become_its_own_authority(self):
+        archive = self.root / "changed"
+        shutil.copytree(self.case, archive)
+        for field, change in (
+            ("epoch", 4),
+            ("networkMagic", 1),
+            ("poolStake", 1),
+            ("totalActiveStake", 1),
+            ("registeredVrfHash", "11" * 32),
+            ("vrfPublicKey", "55" * 32),
+            ("epochNonce", "66" * 32),
+        ):
+            with self.subTest(field):
+                ctx = parse((self.case / "context.json").read_bytes())
+                (archive / "context.json").write_bytes(encoded({**ctx, field: change}))
+                newpin = digest((archive / "context.json").read_bytes())
+                pins = parse((self.case / "pins.json").read_bytes())
+                (archive / "pins.json").write_bytes(encoded({**pins, "contextSha256": newpin}))
+                proof = self.proofs.read_bytes()
+                (archive / "proofs.slots").write_bytes(proof[:8] + bytes.fromhex(newpin) + proof[40:])
+                hashes = {k: digest((archive / k).read_bytes()) for k in NAMES - {"sha256.json"}}
+                (archive / "sha256.json").write_bytes(encoded(hashes))
+                self.command("import", archive, code=2)
+        (archive / "private.pem").touch()
+        self.command("import", archive, code=2)
+
+    def test_authority_policy_profile_and_historical_capture(self):
+        p = parse((self.scope / "policy.json").read_bytes())
+        for changes in (
+            {"epoch": "4"},
+            {"epoch": "03"},
+            {"pool": "aa" * 28},
+            {"version": 2},
+            {"deployment": {**p["deployment"], "settlementGenesis": "aa" * 32}},
+            {"deployment": {**p["deployment"], "checkpointSlot": "1"}},
+            {"url": "http://localhost"},
+        ):
+            with self.subTest(changes=list(changes)):
+                (self.scope / "policy.json").write_bytes(encoded({**p, **changes}))
+                self.command("attest", self.proofs, self.denied, code=3)
+        self.select("small")
+        # Gate R carries genuine historical evidence and no prospective observation.
+        for src, dest in (("small.json", "context.json"), ("observation.json", "observation.json")):
+            shutil.copyfile(HERE / "fixture" / src, self.scope / "frozen" / dest)
+        self.command("attest", HERE / "fixture/small.slots", self.denied, code=3)
+
+    def test_certificate_schema_signature_and_authorized_outcome(self):
+        good = (self.case / "certificate.json").read_bytes()
+        c = parse(good)
+        for name, bad in {
+            "trailing": good + b"{}",
+            "duplicate": good.replace(b'"result":0', b'"result":1,"result":0'),
+            "extra": encoded({**c, "isZero": True}),
+            "missing result": encoded(
+                {**c, "event": {k: v for k, v in c["event"].items() if k != "result"}}
+            ),
+            "null": encoded({**c, "event": {**c["event"], "result": None}}),
+            "unknown signer": encoded({**c, "event": {**c["event"], "attestorKey": "aa" * 32}}),
+            "wrong version": encoded({**c, "event": {**c["event"], "verifierVersion": 2}}),
+            "noncanonical integer": encoded({**c, "event": {**c["event"], "epoch": "03"}}),
+            "wrong type": encoded({**c, "event": {**c["event"], "result": False}}),
+            "wrong case": good.replace(b'"result"', b'"Result"'),
+            "wrong signature": encoded({**c, "signature": "01" * 64}),
+            "truncated signature": encoded({**c, "signature": "00" * 63}),
+            "numeric slot": encoded({**c, "event": {**c["event"], "firstSlot": 1800}}),
+        }.items():
+            with self.subTest(name):
+                self.cert.write_bytes(bad)
+                self.command("inspect", self.proofs, self.cert, code=2)
+        self.select("large")
+        c = parse((self.case / "certificate.json").read_bytes())
+        self.assertEqual(c["event"]["result"], 1)
+        self.cert.write_bytes(encoded({**c, "event": {**c["event"], "result": 0}}))
+        self.command("inspect", self.proofs, self.cert, code=2)
+        self.command("inspect", self.proofs, CASES / "small/certificate.json", code=2)
+
+    def test_large_and_malformed_inputs_precede_expensive_scan(self):
+        sparse = self.root / "huge"
+        with sparse.open("wb") as f:
+            f.truncate(1024**3)
+        archive = self.root / "upload"
+        shutil.copytree(self.case, archive)
+        (archive / "certificate.json").write_bytes(b"[]")
+        hashes = parse((archive / "sha256.json").read_bytes())
+        hashes["certificate.json"] = digest(b"[]")
+        (archive / "sha256.json").write_bytes(encoded(hashes))
+        start = time.monotonic()
+        with (
+            patch.dict(os.environ, {"K0NGO_AUTHORITY": str(self.scope)}),
+            patch.object(pipeline, "check") as scan,
+        ):
+            for args in (
+                ["verify", sparse],
+                ["inspect", self.proofs, sparse],
+                ["export", self.proofs, self.root / "out", sparse],
+                ["import", archive],
+            ):
+                with self.assertRaises(Invalid):
+                    pipeline.run(args)
+            scan.assert_not_called()
+        print(
+            f"1 GiB sparse proof/certificate and malformed import preflight: zero native scans, {time.monotonic() - start:.3f} s"
+        )
+
+    def test_actual_conway_metadata_and_body_commitment(self):
+        b = (CASES / "inclusion.cbor").read_bytes()
+        hist = parse((self.case / "observation.json").read_bytes())["coveredHistory"]
+        got = native("native-block", data=b)
+        self.assertEqual({k: got[k] for k in hist["inclusion"]}, hist["inclusion"])
+        self.assertEqual(got["anchors"][hist["inclusionTx"]], hist["anchorHash"])
+        corrupt = b.replace(bytes.fromhex(hist["anchorHash"]), bytes(32))
+        self.assertNotEqual(corrupt, b)
+        with self.assertRaises(Invalid):
+            native("native-block", data=corrupt)
+
+    def test_native_profile_and_entire_slot_sequence_preflight(self):
+        ctx_path = self.root / "context"
+        original = parse((self.case / "context.json").read_bytes())
+        for field, val in (
+            ("slotLengthMs", 101),
+            ("epochLength", 601),
+            ("securityParam", 7),
+            ("activeSlotsCoeff", [1, 4]),
+            ("epoch", 2**32),
+            ("poolStake", 0),
+        ):
+            ctx_path.write_bytes(encoded({**original, field: val}))
+            r = subprocess.run(
+                [HERE / "build/praos", "verify", ctx_path, digest(ctx_path.read_bytes()), self.proofs],
+                capture_output=True,
+            )
+            self.assertEqual(r.returncode, 2)
+        data = bytearray(self.proofs.read_bytes())
+        data[48:128] = bytes(80)  # crypto would reject the first proof
+        data[-88:-80] = bytes(8)  # structural preflight must find the last bad slot first
+        bad = self.root / "bad.slots"
+        bad.write_bytes(data)
+        r = subprocess.run(
+            [
+                HERE / "build/praos",
+                "verify",
+                self.case / "context.json",
+                digest((self.case / "context.json").read_bytes()),
+                bad,
+            ],
+            capture_output=True,
+        )
+        self.assertEqual(
+            (r.returncode, parse(r.stdout)["reason"]), (2, "incomplete or unordered slot sequence")
+        )
+
+    def test_preprod_canonicality_confirmation_and_active_binding(self):
+        # Source-adapter test using only public v1 ABI vectors and deterministic history.
+        p = {**VECTORS["cases"][0]["event"]}
+        view = native("active-view", data=bytes.fromhex(VECTORS["abiCbor"]["active"]))
+        cutoff = preprod_slot(view["quoteUntilMs"])
+        opens = cutoff - 30
+        txid = "13" * 32
+        audit = {"policyId": view["policyId"], "acceptanceTx": txid}
+        original = responses(
+            cutoff, p["anchorHash"], txid, VECTORS["abiCbor"]["active"], view["policyId"], view["address"]
+        )
+        idx = Preprod("http://127.0.0.1")
+        tx = "/txs/" + txid
+        cases = [
+            ("/genesis", "network_magic", 2),
+            ("/blocks/slot/86400", "hash", "ab" * 32),
+            ("/blocks/1001", "slot", cutoff + 1),
+            ("/blocks/1001", "hash", "ab" * 32),
+            ("/blocks/1001", "previous_block", "88" * 32),
+            ("/blocks/1002", "hash", "11" * 32),
+            ("/blocks/latest", "height", 1003),
+            (tx, "valid_contract", False),
+            (tx, "invalid_before", None),
+            (tx, "block", "cc" * 32),
+            (tx, "invalid_hereafter", str(cutoff + 1)),
+            (tx + "/utxos", "outputs", []),
+        ]
+        for route, key, value in [(None, None, None), *cases]:
+            with self.subTest(route=route, key=key):
+                data = copy.deepcopy(original)
+                if route:
+                    data[route][key] = value
+                idx.get = lambda path: data["/" + path]
+
+                def check():
+                    anchor = idx.anchor(p["anchorHash"], opens, cutoff, True)
+                    return idx.acceptance(audit, p, opens, cutoff, anchor)
+
+                if route:
+                    with self.assertRaises((Unavailable, Invalid)):
+                        check()
+                else:
+                    self.assertEqual(check()["activeOutputIndex"], 0)
+        with patch("policy_binding.BLUEPRINT", self.root / "absent"):
+            with self.assertRaises((Unavailable, FileNotFoundError)):
+                applied_policy(p, {"txId": "00" * 32, "outputIndex": 0})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

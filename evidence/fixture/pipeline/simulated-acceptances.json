@@ -1,0 +1,48 @@
+{
+  "large": {
+    "acceptanceTx": "c67fd6a6c772230d1195938b774c8f5d37ac897e9c0d170174524a9441b46cb9",
+    "activeDatumSha256": "511fc3bb3e5a0fcbabfd883314b8174c940ff6e106428e3f18823a1a127089a6",
+    "activeOutputIndex": 0,
+    "block": {
+      "hash": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+      "height": 1000,
+      "parent": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+      "slot": 141327967
+    },
+    "index": 0,
+    "policyId": "18aaf3260ed5e0146631dd4e81550796c4e789468dff33e24d7001d1",
+    "seed": {
+      "outputIndex": 1,
+      "txId": "e0ab409927496c9017f76bc2f10931698b20a1c5740759b9a696a3b5d5647930"
+    },
+    "stateAddress": "addr_test1wqv24uexpm27q9rxx8w5aq24q7tvfeufg6xl7vlzf4cqr5g5wgget",
+    "templateHash": "d2b371ace06fc46aa4aae294b484f6b50ff80baf490be96d0fe708ed",
+    "validitySlots": [
+      141327966,
+      141327972
+    ]
+  },
+  "small": {
+    "acceptanceTx": "9896a215e4a94c4998dea699fde9971dcd191fd87e5e3e1d47b05c8bb5a9ef97",
+    "activeDatumSha256": "8f6d0ab91502365c88c8cd753b711a0d4aa056ac6ea37b382aac8aa6ab75a2bf",
+    "activeOutputIndex": 0,
+    "block": {
+      "hash": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+      "height": 1000,
+      "parent": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+      "slot": 141327967
+    },
+    "index": 0,
+    "policyId": "60a4f1ab7620cd05d8a9e977a49ebbfcefda490c1f99711175a6e21f",
+    "seed": {
+      "outputIndex": 2,
+      "txId": "d496b96420f28c3b2661fdd10bff40224173c7474b42194d2fa0a457805a9ccf"
+    },
+    "stateAddress": "addr_test1wps2fudtwcsv6pwc485h0fy7h07wlkjfps0ejug3wknwy8cftuegg",
+    "templateHash": "d2b371ace06fc46aa4aae294b484f6b50ff80baf490be96d0fe708ed",
+    "validitySlots": [
+      141327966,
+      141327972
+    ]
+  }
+}

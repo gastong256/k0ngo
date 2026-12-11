@@ -4,7 +4,7 @@ build:
 
 test: build
     go test -mod=readonly -count=1 -v ./...
-    python3 -m unittest -v test_gate
+    python3 -m unittest -v test_gate test_pipeline
 
 # The release-matched cardano-node and cardano-cli must be on PATH.
 # Use a fresh destination for each independently keyed chain.
@@ -13,3 +13,12 @@ live $output="": build
 
 clean:
     rm -f build/praos
+
+# Operator commands use K0NGO_AUTHORITY. Only attest opens the signing key.
+[positional-arguments]
+pipeline *args: build
+    python3 pipeline.py "$@"
+
+# Fresh native chain. The settlement index and its Active outputs are simulated.
+live-pipeline output: build
+    python3 live_pipeline.py {{quote(output)}}

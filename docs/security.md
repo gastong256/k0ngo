@@ -47,3 +47,22 @@ history copied to another chain can verify the same signed bytes. The
 covered-chain controller can withhold native blocks or choose between forks
 after the external entropy reveal. A valid 1/1 signature places responsibility
 for checking that history with the attestor. [Deployment and clock rules](../spec/interfaces.md)
+
+## Evidence operator
+
+The signing host installs its own release selection, source configuration and
+frozen evidence pins. Claimants supply only bounded public inputs. The CLI
+reconstructs the event, checks the native chain from the deployment checkpoint
+through the acquisition point, and rechecks the approved preprod service
+before issuance. It derives the accepted policy’s script from the central
+blueprint, original seed and deployment. The preprod service is trusted to
+report the canonical history even after the required confirmation depth.
+
+Use separate hosts or operating-system accounts as appropriate for the pool
+VRF key, dedicated Ed25519 attestor key, and settlement wallet. The generator
+and signer take owner-only key files. The signer checks its derived public
+key and passes private material to OpenSSL through an anonymous file descriptor.
+Control access to the signing process, its environment and its event directory.
+Public export includes the evidence and optional certificate. Source URLs,
+private key files and policy-specific acceptance audits stay with the operator.
+[Operator procedures](evidence.md#local-evidence-commands)

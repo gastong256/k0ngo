@@ -7,13 +7,11 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"math/big"
-	"os"
 
 	"github.com/blinklabs-io/gouroboros/consensus"
 	"github.com/blinklabs-io/gouroboros/ledger/common"
@@ -80,26 +78,25 @@ func loadContext(path, pin string) (*epochCheck, error) {
 	if _, err := rawHex(pin, sha256.Size); err != nil {
 		return nil, fmt.Errorf("%w: malformed authority pin", unavailable)
 	}
-	data, err := os.ReadFile(path)
+	data, err := boundedFile(path, 8192, false)
 	if err != nil {
-		return nil, fmt.Errorf("%w: cannot read observation", unavailable)
+		return nil, err
 	}
 	digest := sha256.Sum256(data)
 	if hex.EncodeToString(digest[:]) != pin {
 		return nil, errors.New("context differs from authority pin")
 	}
 	var ctx Context
-	if err := json.Unmarshal(data, &ctx); err != nil {
+	if err := strictJSON(data, &ctx); err != nil {
 		return nil, errors.New("malformed context")
 	}
 	if ctx.Profile != "k0ngo-native-conway-v1" || ctx.NetworkMagic != 731001 ||
 		ctx.Era != "Conway" || ctx.Major != 10 || ctx.Minor != 0 || ctx.Snapshot != "Set" {
 		return nil, errors.New("unsupported chain, protocol or snapshot")
 	}
-	if ctx.SystemStartMS <= 0 || ctx.SlotLengthMS == 0 || ctx.SecurityParam == 0 ||
-		ctx.EpochLength == 0 || ctx.Epoch < 1 || ctx.Epoch == math.MaxUint64 ||
-		ctx.Epoch+1 > math.MaxUint64/ctx.EpochLength ||
-		ctx.First != ctx.Epoch*ctx.EpochLength || ctx.End != ctx.First+ctx.EpochLength ||
+	if ctx.SystemStartMS < 1655769600000 || ctx.SlotLengthMS != 100 || ctx.SecurityParam != 6 ||
+		ctx.EpochLength != 600 || ctx.Epoch < 3 || ctx.Epoch > math.MaxUint32 ||
+		ctx.First != ctx.Epoch*600 || ctx.End != ctx.First+600 || len(ctx.Genesis) != 5 ||
 		ctx.PointSlot < ctx.First || ctx.PointSlot >= ctx.End {
 		return nil, errors.New("inconsistent epoch bounds or acquisition point")
 	}
@@ -128,8 +125,8 @@ func loadContext(path, pin string) (*epochCheck, error) {
 	if err != nil {
 		return nil, errors.New("missing or malformed nonneutral epoch nonce")
 	}
-	if ctx.PoolStake == 0 || ctx.PoolStake > ctx.TotalStake || len(ctx.Coefficient) != 2 ||
-		ctx.Coefficient[0] == 0 || ctx.Coefficient[0] >= ctx.Coefficient[1] {
+	if ctx.PoolStake == 0 || ctx.PoolStake > ctx.TotalStake || ctx.TotalStake > math.MaxInt64 || len(ctx.Coefficient) != 2 ||
+		ctx.Coefficient[0] != 1 || ctx.Coefficient[1] != 5 {
 		return nil, errors.New("invalid active stake or coefficient")
 	}
 	f := new(big.Rat).SetFrac(new(big.Int).SetUint64(ctx.Coefficient[0]), new(big.Int).SetUint64(ctx.Coefficient[1]))
@@ -142,22 +139,24 @@ func loadContext(path, pin string) (*epochCheck, error) {
 }
 
 func (e *epochCheck) readSeed(path string) ([]byte, error) {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
-		return nil, errors.New("local VRF signing key must be an owner-only regular file")
-	}
-	b, err := os.ReadFile(path)
+	b, err := boundedFile(path, 2048, true)
 	if err != nil {
-		return nil, errors.New("cannot read VRF key")
+		return nil, err
 	}
-	var env struct{ Type, CborHex string }
-	if json.Unmarshal(b, &env) != nil || env.Type != "VrfSigningKey_PraosVRF" {
+	defer clear(b)
+	var env struct {
+		Type        string `json:"type"`
+		Description string `json:"description"`
+		CborHex     string `json:"cborHex"`
+	}
+	if strictJSON(b, &env) != nil || env.Type != "VrfSigningKey_PraosVRF" {
 		return nil, errors.New("invalid VRF signing key envelope")
 	}
 	raw, err := rawHex(env.CborHex, 66)
 	if err != nil || raw[0] != 0x58 || raw[1] != 0x40 {
 		return nil, errors.New("invalid 64-byte Praos secret key encoding")
 	}
+	defer clear(raw)
 	pk, seed, err := vrf.KeyGen(raw[2:34])
 	if err != nil || !bytes.Equal(pk, raw[34:]) || !bytes.Equal(pk, e.key) {
 		return nil, errors.New("signing key does not match historical VRF key")

@@ -1,0 +1,34 @@
+{
+  "arch": "x86_64",
+  "cases": {
+    "large": {
+      "attestSeconds": 0.218636,
+      "bytes": 52840,
+      "certificateBytes": 976,
+      "eligible": 125,
+      "freezeSeconds": 0.643481,
+      "generateSeconds": 0.116632,
+      "inspectSeconds": 0.113445,
+      "slots": 600,
+      "verifySeconds": 0.105885
+    },
+    "small": {
+      "attestSeconds": 0.214067,
+      "bytes": 52840,
+      "certificateBytes": 976,
+      "eligible": 0,
+      "freezeSeconds": 0.545182,
+      "generateSeconds": 0.114534,
+      "inspectSeconds": 0.110869,
+      "slots": 600,
+      "verifySeconds": 0.106789
+    }
+  },
+  "cpu": "12th Gen Intel(R) Core(TM) i5-12600K",
+  "go": "go version go1.27.4 linux/amd64",
+  "inclusionSlot": 645,
+  "inclusionTx": "6d1c5306e138194df1a67233699f1d8a5c8c5aed7d3c365bc297fe7c3b1c1940",
+  "openssl": "OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+  "python": "3.12.3",
+  "scope": "Native covered blocks and signatures; simulated preprod index and Active outputs."
+}

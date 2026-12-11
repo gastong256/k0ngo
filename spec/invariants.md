@@ -29,24 +29,24 @@ The policy fixtures use two distinct seeds and the real V3 script hashes
 derived by applying the shared Deployment and each seed. Each witness sees
 the whole transaction, including other instances' inputs and payments.
 `just test-off-chain` checks the Mesh binding. `just test-evidence` replays the
-captured native evidence. The strict root test also runs the Settings smoke
+captured native evidence and imports both signed CLI archives. The strict root test also runs the Settings smoke
 test against a disposable Yaci node. [Applied policy tests](../on-chain/test_policy.py) · [Context fixtures](../on-chain/policy_context.py) · [Wire vectors](../on-chain/test_protocol.py)
 
 | ID | Exercised property | Remaining chain or operational evidence |
 | --- | --- | --- |
 | KNG-01 | Native replay checks both complete schedules. `test_exact_signed_zero_and_fail_closed_redeemer_decoding` rejects a genuinely signed positive result for matching terms. | Prospective observation for an accepted policy |
-| KNG-02 | Native replay rejects missing or malformed evidence. Unknown results and missing or malformed signatures cannot authorize the Claim handler. | Signing service refuses every inconclusive input |
-| KNG-03 | Native replay verifies Set, registration, effective key, positive stake and all slots. Go binds the context and proof digests to both facts. | Attestor authenticates the later lineage and anchor |
+| KNG-02 | Native replay rejects missing or malformed evidence. Unknown results and missing or malformed signatures cannot authorize the Claim handler. | Live prospective policy history and attestor availability |
+| KNG-03 | Native replay verifies Set, registration, effective key, positive stake and all slots. Go binds the context and proof digests to both facts. | Live preprod entropy inclusion and ancestry through a real purchase |
 | KNG-04 | `test_state_authenticity_on_issue_continuation_and_both_exit_purposes` requires exactly C and one token. Receipt tests vary top-ups, amounts, assets and output order. | Ledger minima, fees and confirmed balances |
 | KNG-05 | Seed consumption, full provider address, mint quantities, input reference, exact state value, unique continuation and paired terminal purposes have compiled-program tests. The replay case tries to use a payout as a new Active input. | Confirmed UTxO consumption and competing submissions |
 | KNG-06 | `test_accept_keeps_every_term_and_requires_the_named_buyer` mutates every term individually. Claim and Expire pay the complete snapshotted address. | Confirmed immutable continuation |
 | KNG-07 | `test_two_instances_cannot_share_premium_fee_or_payout` uses one recipient for all obligations, two applied scripts and a common signed fact. A duplicated tag, wrong stake credential or payment for only one instance fails. | Confirmed tagged outputs and balances |
 | KNG-08 | Issue and Accept reject a late quote even in an early transaction. Seeded interval tests vary endpoints around each boundary. Raw parameter tests check Deployment and seed shape even with a matching authority digest. | Timely confirmed acceptance and future entropy inclusion |
 | KNG-09 | The last valid claim and first valid expiry use adjacent half-open intervals. Straddling ranges, cancellation of Active and claim/expiry of Offer fail. The last admitted schedule has room for a finite expiry interval. | Real accept/cancel and claim/expiry races |
-| KNG-10 | Go, Mesh and evaluated Plutus agree on signed bytes. Compiled Claim rejects each signed-field/signature mutation, malformed redeemers, a signed positive fact and valid bytes for different policy terms. | Authorized issuance following native verification |
+| KNG-10 | Go, Mesh and evaluated Plutus agree on signed bytes. Compiled Claim rejects each signed-field/signature mutation, malformed redeemers, a signed positive fact and valid bytes for different policy terms. | Authorized issuance for a live preprod acceptance |
 | KNG-11 | Issue and Accept require a unique, genuine Settings reference, its current D and its matching key. The Yaci Settings test reads back the datum through launch, proposal and application, then checks that the confirmed close consumes that reference and returns no NFT. | Authenticated preprod deployment and operator pinning |
 | KNG-12 | `test_settings_admit_new_risk_and_leave_all_exits_live` runs the terminal spend and burn with paused, changed or absent Settings. | Confirmed policy exits after pause, rotation and closure |
-| KNG-13 | Wire fixtures carry public keys and signatures. The Settings smoke test generates separate ephemeral attestor keys and a disposable spending wallet. | Operational key custody and log inspection |
+| KNG-13 | Wire fixtures carry public keys and signatures. The Settings smoke test generates separate ephemeral attestor keys and a disposable spending wallet. | Operational custody for a live attestor |
 | KNG-14 | Mesh and Aiken derive the applied policy ID from the central blueprint. Mesh checks handler names, parameter order, template pin and full enterprise address. The standalone package handles an absent blueprint. | Connected wallet and released deployment identity |
 
 The applied-policy tests use synthetic ledger contexts and the stage 02 signed
@@ -54,6 +54,12 @@ fixtures. A positive result establishes that the compiled script authorizes
 that context. The ledger enforces unique consumption of real UTxOs, value
 conservation, witnesses, fees and minimum output ADA. The 1/1 attestor
 authenticates the native history. [Time checks](../on-chain/lib/k0ngo/windows.test.ak) · [Native replay](../evidence/test_gate.py) · [Mesh bindings](../off-chain/src/contract.test.ts)
+
+The evidence CLI’s native roundtrip submitted metadata on the controlled
+chain, followed the immutable headers through both epoch transitions and
+signed the two Haskell-checked schedules. The preprod index, acceptance
+transaction and Active outputs were simulated. The archive and parser tests
+exercise KNG-01, KNG-02, KNG-03, KNG-10, KNG-11 and KNG-13. [Evidence procedures and measurements](../docs/evidence.md#local-evidence-commands)
 
 ### Transaction feasibility
 

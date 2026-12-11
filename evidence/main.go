@@ -1,9 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -35,6 +36,11 @@ func run(args []string) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "event-bytes", "deployment-id", "deployment-cbor", "seed-cbor", "active-view", "native-block", "native-lineage":
+		if len(args) != 1 {
+			return errors.New(usage)
+		}
+		return publicWire(args[0])
 	case "verify", "scale":
 		if len(args) != 4 {
 			return errors.New(usage)
@@ -59,12 +65,20 @@ func run(args []string) error {
 	if args[0] == "generate" {
 		return generate(e, args[3], args[4])
 	}
-	f, err := os.Open(args[3])
+	data, err := boundedFile(args[3], bundleBytes, false)
 	if err != nil {
-		return fmt.Errorf("%w: evidence file unreadable", unavailable)
+		return err
 	}
-	defer f.Close()
-	out, err := e.verify(f)
+	// Structural errors anywhere in the submission precede the first VRF operation.
+	if len(data) != bundleBytes || string(data[:len(magic)]) != magic || !bytes.Equal(data[len(magic):40], e.pin[:]) {
+		return errors.New("wrong evidence size, version or context")
+	}
+	for i := 0; i < 600; i++ {
+		if binary.BigEndian.Uint64(data[40+i*recordSize:]) != e.ctx.First+uint64(i) {
+			return errors.New("incomplete or unordered slot sequence")
+		}
+	}
+	out, err := e.verify(bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
@@ -77,7 +91,7 @@ func main() {
 		if errors.Is(err, unavailable) {
 			outcome, code = "INDETERMINATE", 3
 		}
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"outcome": outcome, "reason": fmt.Sprint(err)})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"outcome": outcome, "reason": err.Error()})
 		os.Exit(code)
 	}
 }

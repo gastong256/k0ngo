@@ -13,10 +13,12 @@ the coverage. The payment is agreed in advance and can differ from the operator'
 
 A native Conway experiment verified zero and 124 eligible slots for two pools in
 the same 600-slot epoch. The v1 Aiken policy now enforces issuance, acceptance,
-cancellation, claim and expiry. The contract suite evaluates the compiled mint
+cancellation, claim and expiry. The local evidence CLI generates native proofs and signs reusable event
+certificates. Its integration test used native covered-chain blocks and a
+simulated preprod acceptance. The contract suite evaluates the compiled mint
 and spend handlers with signed test vectors. Prospective purchase, the financial
 transaction flow and preprod settlement still need chain confirmation.
-[Native evidence](docs/praos-feasibility.md) · [V1 interface](spec/interfaces.md) · [Contract checks](spec/invariants.md#v1-verification)
+[Evidence commands](docs/evidence.md#local-evidence-commands) · [Gate R](docs/praos-feasibility.md) · [V1 interface](spec/interfaces.md) · [Contract checks](spec/invariants.md#v1-verification)
 
 ## How a policy would work
 
@@ -68,7 +70,7 @@ placeholder. The root build generates the blueprint first.
 | --- | --- | --- |
 | Aiken | v1.1.24. [Compiler pin](on-chain/aiken.toml) | [Release downloads](https://github.com/aiken-lang/aiken/releases/tag/v1.1.24) |
 | Node.js and npm | Node.js 22 or newer. [Package manifest](off-chain/package.json) | [Node.js downloads](https://nodejs.org/en/download) |
-| Go and Python | Go 1.26.11+ for the evidence build and Python 3.11+ for replay. [Evidence commands](docs/praos-feasibility.md#reproduce) | [Go](https://go.dev/dl/) · [Python](https://www.python.org/downloads/) |
+| Go and Python | Go 1.26.11+, Python 3.11+ and OpenSSL 3 for the local evidence CLI. [Evidence commands](docs/evidence.md#local-evidence-commands) | [Go](https://go.dev/dl/) · [Python](https://www.python.org/downloads/) |
 | `just` | 1.37.0 or newer for the root Justfile's [color constants](https://just.systems/man/en/constants.html) | [Installation packages](https://just.systems/man/en/packages.html) |
 | Yaci DevKit | Native npm CLI `@bloxbean/yaci-devkit` 0.12.x for integration on Linux x64 or macOS arm64. [Scaffold requirement](https://github.com/input-output-hk/cardano-init/blob/v0.6.1/registry/tools/yaci.toml) | [npm setup](https://devkit.yaci.xyz/getting-started/npm) |
 
