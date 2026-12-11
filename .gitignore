@@ -34,3 +34,10 @@ Thumbs.db
 /secrets/
 # Existing .env.local/off-chain/.env rules remain in force.
 # END K0NGO SECRET HYGIENE
+
+# Generated Cardano blueprints and local Yaci runtime files
+/on-chain/plutus.json
+/blueprint/plutus.json
+/devnet/.yaci-devnet.log
+/devnet/logs/
+/devnet/yaci-cli.history
