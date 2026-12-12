@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from formats import SHELLEY_MS, Unavailable, decimal, digest, fields, hex_bytes, native, parse, require, uint
+from preprod_access import project_access
 
 CHECKPOINT = "c971bfb21d2732457f9febf79d9b02b20b9a3bef12c561a78b818bcb8b35a574"
 SHELLEY_SLOT = 86400
@@ -81,7 +82,7 @@ class HistoryIndex:
         )
         self.endpoint = endpoint.rstrip("/")
         self.client = build_opener(NoRedirect())
-        self.headers = {"Accept": "application/json"}
+        self.headers = {"Accept": "application/json", "User-Agent": "k0ngo-preprod-access-check/1"}
         if token:
             self.headers["project_id"] = token
 
@@ -178,8 +179,10 @@ class HistoryIndex:
 
 
 class Preprod(HistoryIndex):
-    def __init__(self, endpoint):
-        super().__init__(endpoint, os.environ.get("K0NGO_PREPROD_PROJECT_ID"))
+    def __init__(self, endpoint, access=None):
+        if access is None:
+            access = project_access(os.environ.get("K0NGO_PREPROD_PROJECT_ID"), os.environ.get("DEMETER_API_KEY"))
+        super().__init__(endpoint, access.for_url(endpoint) if access else None)
 
     @staticmethod
     def point(row):
@@ -205,7 +208,10 @@ class Preprod(HistoryIndex):
     def api_version(self):
         info = self.get("")
         require(type(info) is dict and "version" in info, "missing settlement API version")
-        return info["version"]
+        version = info["version"]
+        key = self.headers.get("project_id")
+        require(not key or not isinstance(version, str) or key not in version, "unsafe settlement API version")
+        return version
 
     def identity(self, opens, end):
         g = self.genesis()

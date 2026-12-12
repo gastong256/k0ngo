@@ -41,7 +41,8 @@ def read_file(path, limit, *, secret=False):
     with os.fdopen(fd, "rb") as f:
         st = os.fstat(f.fileno())
         require(stat.S_ISREG(st.st_mode), "local input is not a regular file")
-        require(not secret or st.st_mode & 0o077 == 0, "key file requires owner-only permissions")
+        require(not secret or (st.st_uid == os.getuid() and st.st_mode & 0o077 == 0),
+                "key file requires owner-only permissions")
         if st.st_size > limit:
             raise Invalid("input exceeds byte limit")
         data = f.read(limit + 1)

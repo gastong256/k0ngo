@@ -70,7 +70,7 @@ it("keeps the surviving token across a spend and rejects stale or incomplete pag
   before[100].amount.push({ unit: token, quantity: "1" });
   const after = before.slice(1);
   const next = { height: 101, hash: "bb".repeat(32) };
-  const observe = (start: typeof before, change: "none" | "spend" | "lag" | "missing" | "rollback" | "changed-ref") => {
+  const observe = (start: typeof before, change: "none" | "spend" | "spend-fixed-tip" | "lag" | "missing" | "rollback" | "changed-ref") => {
     let tip = stableTip, rows = start;
     return readAddressAssets({ get: async (path: string) => {
       if (path === "blocks/latest") {
@@ -89,14 +89,17 @@ it("keeps the surviving token across a spend and rejects stale or incomplete pag
       if (change === "changed-ref" && !ascending && page === 1) {
         result[0] = { ...result[0], tx_hash: "ff".repeat(32) };
       }
-      if (change === "spend") { tip = next; rows = after; }
+      if (change === "spend") tip = next;
+      if (change === "spend" || change === "spend-fixed-tip") rows = after;
       return result;
     } }, address);
   };
   for (const [rows, ada] of [[before, 220000000n], [after, 218000000n]] as const) {
     expect(await observe(rows, "none")).toEqual(new Map([["lovelace", ada], [token, 1n]]));
   }
-  expect(await observe(before, "spend")).toEqual(new Map([["lovelace", 218000000n], [token, 1n]]));
+  for (const mode of ["spend", "spend-fixed-tip"] as const) {
+    expect(await observe(before, mode)).toEqual(new Map([["lovelace", 218000000n], [token, 1n]]));
+  }
   for (const mode of ["lag", "missing", "rollback", "changed-ref"] as const) {
     await expect(observe(before, mode)).rejects.toThrow("unavailable");
   }

@@ -128,7 +128,15 @@ each profile. Distribution of operational pins requires a trusted channel.
 
 For either profile, `preprodApi: "blockfrost"` selects the authority's
 Blockfrost-compatible endpoint. Profile 2 uses that same endpoint for purchase
-and entropy. `K0NGO_PREPROD_PROJECT_ID` supplies an optional private credential.
+and entropy. The Python reader accepts a private `K0NGO_PREPROD_PROJECT_ID`
+for official preprod projects on `https://cardano-preprod.blockfrost.io/api/v0`.
+Select Demeter explicitly with `--demeter` or supply the same
+`DEMETER_API_KEY` and project ID in an operator process. The local scenario uses
+`--demeter` for its authenticated `anchor`, `freeze` and `attest` processes.
+This binds the header to `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`.
+The pipeline removes the credential from its environment before launching
+native helpers. The history files contain the public base URL. [Demeter authentication](https://demeter.run/docs/blockfrost)
+
 Profile 1 also supports `preprodApi: "koios"` with the canonical preprod
 Koios v1 base for entropy. `preprodConfig` names an independently installed
 node configuration containing the canonical Byron and Shelley genesis hashes.

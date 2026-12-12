@@ -13,6 +13,7 @@ import history_v2
 from live_pipeline import active_datum, check_cancellation
 import pipeline
 from policy_binding import applied_policy
+from preprod_access import DEMETER
 from profile_v2 import windows
 from test_index import add_purchase, header_chain, index_server, yaci_history
 
@@ -218,6 +219,29 @@ class AttestationV2(unittest.TestCase):
         table["/blocks/1001"] = {**table["/blocks/1001"], "hash": "00" * 32}
         with self.assertRaises(Unavailable):
             h.reveal()
+
+    def test_local_pipeline_anchors_only_on_the_selected_demeter_source(self):
+        _, _, _, _, table = self.histories(True)
+        path = self.root / "history.json"
+        source = {**load(path), "preprodUrl": DEMETER}
+        path.write_bytes(encoded(source))
+        table["/blocks/latest"] = table["/blocks/1002"]
+        # Synthetic header responses exercise the same dispatch and history files as the strict run.
+        def mock_get(reader, route):
+            self.assertEqual(reader.endpoint, DEMETER)
+            self.assertEqual(reader.headers["project_id"], "preprod-test-only")
+            return table["/" + route]
+        with (patch.object(history_v2.EntropyIndex, "get", mock_get),
+              patch.dict(os.environ, K0NGO_PREPROD_PROJECT_ID="preprod-test-only")):
+            found = pipeline.cli(["--demeter", "anchor"])
+        self.assertEqual(found["anchor"]["hash"], table["/blocks/1002"]["hash"])
+        self.assertLess(found["parent"]["slot"], found["targetSlot"])
+        self.assertGreaterEqual(found["anchor"]["slot"], found["targetSlot"])
+        original = (self.root / "entropy-seen.json").read_bytes()
+        path.write_bytes(encoded({**source, "preprodApi": "koios", "preprodUrl": "https://preprod.koios.rest/api/v1"}))
+        with patch.dict(os.environ, K0NGO_PREPROD_PROJECT_ID="preprod-test-only"), self.assertRaises(Unavailable):
+            pipeline.cli(["--demeter", "anchor"])
+        self.assertEqual(original, (self.root / "entropy-seen.json").read_bytes())
 
     def test_cancellation_and_bounded_history_timeout_publish_nothing(self):
         self.select("preprod", "small")

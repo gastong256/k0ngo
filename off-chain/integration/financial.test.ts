@@ -318,7 +318,12 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     const connectionFile = join(privateDir, "node.json");
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     writeFileSync(join(privateDir, "challenge"), challenge, { flag: "wx", mode: 0o600 });
-    const child = spawn("python3", ["-B", "../evidence/yaci_scenario.py", dir, connectionFile], { stdio: ["ignore", "inherit", "inherit"] });
+    const env = { ...process.env };
+    delete env.K0NGO_PREPROD_PROJECT_ID;
+    delete env.DEMETER_API_KEY;
+    delete env.K0NGO_ATTESTOR_KEY;
+    const child = spawn("python3", ["-B", "../evidence/yaci_scenario.py", dir, connectionFile], { env, stdio: ["ignore", "inherit", "inherit"] });
+    delete env.K0NGO_TEST_PREPROD_ENV_FILE;
     const exited = once(child, "exit");
     const readWhenReady = async (name: string, ms: number) => {
       await until(async () => {
@@ -329,7 +334,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
       return json(join(dir, name));
     };
     try {
-      const c = await readWhenReady("covered.json", 45000);
+      const c = await readWhenReady("covered.json", 90000);
       const reader = json(connectionFile);
       const publicKey = await crypto.subtle.importKey("raw", Buffer.from(c.attestorKey, "hex"), "Ed25519", false, ["verify"]);
       expect(await crypto.subtle.verify("Ed25519", publicKey, Buffer.from(reader.possession, "hex"),
@@ -347,7 +352,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
         if (name === "small") {
           const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "src/policy-cli.ts", "accept",
             "--network", "yaci", "--release", join(dir, "release.json"), "--pins", join(dir, "release-pins.json"), "--policy", policyFile,
-            "--payer", r.buyer.address, "--out", join(dir, "unsigned-accept.cbor")], { timeout: 20000 });
+            "--payer", r.buyer.address, "--out", join(dir, "unsigned-accept.cbor")], { env, timeout: 20000 });
           const preview = JSON.parse(stdout);
           expect(preview.policyId).toBe(policyId);
           expect(preview.deploymentId).toBe(domain);
@@ -357,18 +362,13 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
         const a = await accept(r, s, p);
         policies[name] = p;
         const scope = join(privateDir, name);
-        mkdirSync(scope, { mode: 0o700 });
         save(join(scope, "release-pins.json"), s.pins);
         save(join(scope, "policy.json"), { version: 2, deployment: s.release.deployment, deploymentId: domain,
           templateHash: s.pins.templateHash, pool: p.terms.pool, epoch: p.terms.epoch, attestorKey: c.attestorKey });
-        save(join(scope, "history.json"), { preprodApi: "koios", preprodUrl: "https://preprod.koios.rest/api/v1",
-          preprodConfig: resolve(process.env.K0NGO_PREPROD_CONFIG!), yaciGenesis: resolve(process.env.K0NGO_YACI_GENESIS!) });
         save(join(scope, "acceptance.json"), { acceptanceTx: a.info.hash, seed: { txId: p.seed.txHash, outputIndex: p.seed.outputIndex } });
-        const env = { ...process.env, K0NGO_AUTHORITY: scope };
-        delete (env as NodeJS.ProcessEnv).K0NGO_ATTESTOR_KEY;
         // Observe now, while the Active is unspent and the common purchase window is still open.
         const observation = await promisify(execFile)("python3", ["-B", "../evidence/pipeline.py", "observe"],
-          { env, timeout: 35000 }).catch(err => { throw new Error("Purchase observation failed: " + String(err.stdout).slice(0, 1024)); });
+          { env: { ...env, K0NGO_AUTHORITY: scope }, timeout: 35000 }).catch(err => { throw new Error("Purchase observation failed: " + String(err.stdout).slice(0, 1024)); });
         const seen = JSON.parse(observation.stdout);
         expect(seen.acceptanceTx).toBe(a.info.hash);
         expect(BigInt(seen.observedAtMs)).toBeLessThan(p.terms.quoteUntilMs);

@@ -77,8 +77,8 @@ def locator(root, p):
 
 
 class EntropyIndex(Preprod):
-    def __init__(self, endpoint, config):
-        super().__init__(endpoint)
+    def __init__(self, endpoint, config, access=None):
+        super().__init__(endpoint, access)
         self.check_config(config)
 
     @staticmethod
@@ -304,7 +304,7 @@ class YaciIndex(HistoryIndex):
 
 
 class Histories:
-    def __init__(self, root, p):
+    def __init__(self, root, p, access=None):
         self.root, self.p = root, p
         self.d, self.epoch = p["deployment"], decimal(p["epoch"])
         self.w = windows(self.d, self.epoch)
@@ -321,8 +321,12 @@ class Histories:
             self.api == "blockfrost" or (self.local and self.api == "koios"),
             "unsupported settlement or entropy history API",
         )
-        reader = KoiosEntropy if self.api == "koios" else EntropyIndex
-        self.entropy = reader(source["preprodUrl"], root / source["preprodConfig"])
+        config = root / source["preprodConfig"]
+        if self.api == "koios":
+            require(access is None, "project credential requires the selected preprod Blockfrost adapter")
+            self.entropy = KoiosEntropy(source["preprodUrl"], config)
+        else:
+            self.entropy = EntropyIndex(source["preprodUrl"], config, access)
         endpoint = local_endpoint("INDEXER_URL") if self.local else source["preprodUrl"]
         ogmios = local_endpoint("OGMIOS_URL") if self.local else None
         self.settlement = (

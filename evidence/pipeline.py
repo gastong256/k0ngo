@@ -13,6 +13,7 @@ import covered
 import history_v2
 import profile_v2
 from policy_binding import applied_policy
+from preprod_access import DEMETER, ProjectAccess, project_access
 from formats import (
     BUNDLE_SIZE,
     MAX_INT,
@@ -36,7 +37,7 @@ from settlement import Preprod, anchor_identity, posix_sec, preprod_slot
 SPKI_ED25519 = bytes.fromhex("302a300506032b6570032100")  # RFC 8410 SubjectPublicKeyInfo
 USAGE = (
     "pipeline.py observe | anchor | freeze | prove VRF.skey OUT.slots | verify PROOFS | attest PROOFS OUT.json"
-    " | inspect PROOFS CERT | export PROOFS NEW_DIR [CERT] | import DIR"
+    " | inspect PROOFS CERT | export PROOFS NEW_DIR [CERT] | import DIR (optional --demeter before anchor, freeze or attest)"
 )
 
 
@@ -123,14 +124,14 @@ def publish_directory(dest, files):
         stage.rename(dest)
 
 
-def freeze(root, p, opens, cutoff):
+def freeze(root, p, opens, cutoff, access=None):
     version = p["version"]
     s = source_at(root, version)
     with trusted("cannot freeze context from the configured native node or entropy history"):
         ctx, obs = covered.snapshot(s["coveredNode"], s, p)
         source_pin = s["sourceDigest"]
         if version == 2:
-            histories = history_v2.Histories(root, p)
+            histories = history_v2.Histories(root, p, access)
             if histories.local:
                 histories.settlement.checkpoint()
             obs.update(version=2, settlement="yaci" if histories.local else "preprod",
@@ -138,7 +139,7 @@ def freeze(root, p, opens, cutoff):
             anchor = histories.anchor(obs["coveredHistory"])
             source_pin = digest(encoded([source_pin, histories.source_digest]))
         else:
-            anchor = Preprod(s["preprodUrl"]).anchor(obs["coveredHistory"]["anchorHash"], opens, cutoff, False)
+            anchor = Preprod(s["preprodUrl"], access).anchor(obs["coveredHistory"]["anchorHash"], opens, cutoff, False)
             require(posix_sec(anchor["block"]["slot"]) * 1000 <= ctx["systemStartMs"] + s["inclusionSlot"] * 100,
                     "covered transaction predates entropy")
         obs["preprodAnchor"] = anchor
@@ -278,10 +279,10 @@ def expected(p, f, proofs, scan):
     return {**event_fields(p, f, proofs), "result": int(scan["outcome"] == "VALID_K_POSITIVE")}
 
 
-def confirm(root, p, obs, opens, cutoff):
+def confirm(root, p, obs, opens, cutoff, access=None):
     s = source_at(root, p["version"])
     with trusted("canonical history or timely Active acceptance unavailable"):
-        histories = history_v2.Histories(root, p) if p["version"] == 2 else None
+        histories = history_v2.Histories(root, p, access) if p["version"] == 2 else None
         source_pin = s["sourceDigest"]
         if histories:
             source_pin = digest(encoded([source_pin, histories.source_digest]))
@@ -292,7 +293,7 @@ def confirm(root, p, obs, opens, cutoff):
                 "covered history changed since freeze")
         if confirmation:
             return confirmation
-        idx = Preprod(s["preprodUrl"])
+        idx = Preprod(s["preprodUrl"], access)
         h = obs["coveredHistory"]["anchorHash"]
         anchor = idx.anchor(h, opens, cutoff, True)
         require(anchor_identity(obs["preprodAnchor"]) == anchor_identity(anchor), "anchored history changed")
@@ -438,7 +439,7 @@ def import_archive(work, path, policy, frozen):
     return result
 
 
-def run(args):
+def run(args, access=None):
     counts = {
         "observe": (0,),
         "anchor": (0,),
@@ -459,10 +460,10 @@ def run(args):
     if action in ("observe", "anchor"):
         with trusted("cannot establish prospective observation"):
             require(p["version"] == 2, "observation requires a v2 release")
-            histories = history_v2.Histories(root, p)
+            histories = history_v2.Histories(root, p, access)
             return histories.observe() if action == "observe" else histories.reveal()
     if action == "freeze":
-        return freeze(root, p, opens, cutoff)
+        return freeze(root, p, opens, cutoff, access)
     f = Frozen(root, p)
     with tempfile.TemporaryDirectory(prefix="k0ngo-proof-") as tmp:
         work = Path(tmp)
@@ -493,7 +494,7 @@ def run(args):
             match_result(cert_event, event)
             result["certificateSha256"] = digest(cert_data)
         if action == "attest":
-            audit, confirmation = confirm(root, p, f.obs, opens, cutoff)
+            audit, confirmation = confirm(root, p, f.obs, opens, cutoff, access)
             certificate = encoded(sign(work, event))
             records = root / "audits"
             records.mkdir(mode=0o700, exist_ok=True)
@@ -528,6 +529,21 @@ def run(args):
         return result
 
 
+def cli(args):
+    # Remove the raw key before policy_at or any other native/CLI/OpenSSL call.
+    key = os.environ.pop("K0NGO_PREPROD_PROJECT_ID", None)
+    demeter_key = os.environ.pop("DEMETER_API_KEY", None)
+    endpoint = os.environ.get("INDEXER_URL", "")
+    if any(secret and secret in endpoint for secret in (key, demeter_key)):
+        os.environ.pop("INDEXER_URL")
+    if args[:1] == ["--demeter"]:
+        require(key and len(args) > 1 and args[1] in ("anchor", "freeze", "attest"),
+                "Demeter access requires an authenticated entropy operation")
+        return run(args[1:], ProjectAccess(DEMETER, key))
+    access = project_access(key, demeter_key) if args and args[0] in ("anchor", "freeze", "attest") else None
+    return run(args, access)
+
+
 def stop(*_):
     raise Unavailable("operation cancelled or deadline exceeded")
 
@@ -538,7 +554,7 @@ if __name__ == "__main__":
         signal.signal(sig, stop)
     signal.alarm(30)
     try:
-        response, code = run(sys.argv[1:]), 0
+        response, code = cli(sys.argv[1:]), 0
     except Invalid as err:
         response, code = {"outcome": "INVALID", "reason": str(err)}, 2
     except history_v2.PendingDepth as err:

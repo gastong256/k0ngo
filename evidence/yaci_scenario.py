@@ -14,12 +14,14 @@ from urllib.error import URLError
 from capture import header_at, point, schedule
 from covered import block_wire, load_indices, read_block
 from formats import HERE, Invalid, Unavailable, create_file, encoded, require
-from history_v2 import now_ms
+from history_v2 import EntropyIndex, KoiosEntropy, now_ms
 from live_pipeline import check_export_keys, invoke, submit_metadata
 from network import genesis_hashes, node, pool_id, read_json, setup, wait_epoch
 from policy_binding import template, BLUEPRINT
+from preprod_access import DEMETER, demeter_access
 from preprod_sample import get as koios
 from profile_v2 import deployment_id, windows
+from settlement import check_api_version, posix_sec
 from timing import bounds, millis
 
 EPOCH = 5
@@ -50,10 +52,38 @@ def environment(scope, key=None):
     return env
 
 
-def pipeline_until(env, deadline, *args):
+def preflight_entropy(config, env_file):
+    """Select one preprod history before starting this reset or observing any schedule."""
+    access = demeter_access(env_file) if env_file is not None else None
+    if access is None:
+        source = {"preprodApi": "koios", "preprodUrl": "https://preprod.koios.rest/api/v1"}
+        reader = KoiosEntropy(source["preprodUrl"], config)
+    else:
+        source = {"preprodApi": "blockfrost", "preprodUrl": DEMETER}
+        reader = EntropyIndex(DEMETER, config, access)
+    version = reader.api_version()
+    check_api_version(version)
+    tip = reader.block("latest")
+    reader.identity(tip["slot"], tip["slot"] + 1)
+    previous = reader.block(tip["height"] - 1)
+    require(previous["height"] + 1 == tip["height"], "preprod preflight predecessor height differs")
+    reader.link(previous, tip)
+    require(reader.block(tip["height"]) == reader.block(tip["hash"]) == tip,
+            "preprod preflight tip left canonical history")
+    at = now_ms()
+    require(0 <= at - posix_sec(tip["slot"]) * 1000 <= 300000, "preprod preflight tip is stale or in the future")
+    return source, access, {"apiVersion": version, "tip": tip, "checkedAtMs": at}
+
+
+def pipeline_until(env, deadline, *args, access=None):
     """Retry unavailable sources or pending depth within the original event's budget."""
+    command = ["python3", "-B", HERE / "pipeline.py"]
+    if access is not None:
+        require(args[0] in ("anchor", "freeze", "attest"), "unexpected authenticated operation")
+        command.append("--demeter")
+        env = {**env, "K0NGO_PREPROD_PROJECT_ID": access.for_url(DEMETER)}
     while now_ms() < deadline:
-        run = subprocess.run(["python3", "-B", HERE / "pipeline.py", *args], env=env,
+        run = subprocess.run([*command, *args], env=env,
                              capture_output=True, timeout=35)
         result = json.loads(run.stdout)
         if run.returncode == 0:
@@ -64,7 +94,7 @@ def pipeline_until(env, deadline, *args):
     raise Unavailable(f"{args[0]} unavailable before the precommitted deadline")
 
 
-def collect(root, out, observer, private, boot, slot, txid, deadline):
+def collect(root, out, observer, private, boot, slot, txid, deadline, access):
     idx = load_indices(root, set(), slot, slot + 1)
     create_file(out / "native-inclusion.cbor", block_wire(idx, slot))
     results = {}
@@ -76,7 +106,7 @@ def collect(root, out, observer, private, boot, slot, txid, deadline):
             "bootSlot": boot["slot"], "inclusionSlot": slot, "inclusionTx": txid})
         env = environment(scope)
         bundle = scope / "proofs.slots"
-        pipeline_until(env, deadline, "freeze")
+        pipeline_until(env, deadline, "freeze", access=access)
         invoke(env, "prove", vrf, bundle)
         scan, _ = invoke(env, "verify", bundle)
         reference = [r["slotNumber"] for r in schedule(root, i, "--current")]
@@ -90,7 +120,7 @@ def collect(root, out, observer, private, boot, slot, txid, deadline):
         w = windows(p["deployment"], EPOCH)
         time.sleep(max(0, (w["claimFrom"] - now_ms()) / 1000))
         bundle, cert = scope / "proofs.slots", scope / "certificate.json"
-        pipeline_until(environment(scope, private), deadline, "attest", bundle, cert)
+        pipeline_until(environment(scope, private), deadline, "attest", bundle, cert, access=access)
         env = environment(scope)
         invoke(env, "export", bundle, out / name, cert)
         invoke(env, "import", out / name)
@@ -107,9 +137,32 @@ def collect(root, out, observer, private, boot, slot, txid, deadline):
     publish(out / "verifications.json", results)
 
 
+def prepare_history(observer, config, genesis, env_file):
+    source, access, check = preflight_entropy(config, env_file)
+    history = {**source, "preprodConfig": str(config), "yaciGenesis": str(genesis)}
+    for name, _ in POOLS:
+        scope = observer / name
+        scope.mkdir(mode=0o700)
+        publish(scope / "history.json", history)
+    return source, access, check
+
+
 def run(root, out, connection_file):
+    env_file = os.environ.pop("K0NGO_TEST_PREPROD_ENV_FILE", None)
+    os.environ.pop("K0NGO_PREPROD_PROJECT_ID", None)
+    os.environ.pop("DEMETER_API_KEY", None)
+    observer = connection_file.parent
+    try:
+        config = Path(os.environ["K0NGO_PREPROD_CONFIG"]).resolve()
+        yaci_genesis = Path(os.environ["K0NGO_YACI_GENESIS"]).resolve()
+        source, access, preflight = prepare_history(observer, config, yaci_genesis, env_file)
+    except Unavailable as err:
+        raise Unavailable(f"selected preprod entropy source failed preflight ({err})") from None
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Unavailable("selected preprod entropy source failed preflight before native setup") from None
     publish(out / "plan.json", {"version": 2, "profile": 1, "coveredChain": "k0ngo-native-conway",
-        "settlement": "yaci", "entropyChain": "preprod", "epochs": [EPOCH], "poolIndices": [2, 1],
+        "settlement": "yaci", "entropyChain": "preprod", "entropySource": source, "preflight": preflight,
+        "epochs": [EPOCH], "poolIndices": [2, 1],
         "slotsPerPool": 600, "smallGenesisStakeFraction": "1/1000", "smallModeledZeroProbability": "0.8747",
         "maxResets": 1, "nativeBudgetSeconds": 780, "financialBudgetSeconds": 1680})
     setup(root)
@@ -119,7 +172,6 @@ def run(root, out, connection_file):
     genesis = read_json(root / "shelley-genesis.json")
     start = millis(genesis["systemStart"])
     cutoff = bounds(genesis, EPOCH)["cutoffPosixMs"]
-    observer = connection_file.parent
     with node(root, True) as producer:
         boot = point(wait_epoch(root, producer, 0))
         header_at(root, boot)
@@ -134,7 +186,8 @@ def run(root, out, connection_file):
         create_file(challenge_file, message)
         possession = subprocess.check_output(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", private,
                                               "-in", challenge_file])
-        publish(connection_file, {"node": str(root), "boot": str(boot["slot"]), "possession": possession.hex()})
+        publish(connection_file, {"node": str(root), "boot": str(boot["slot"]),
+                                  "possession": possession.hex()})
         publish(out / "covered.json", covered)
         while not (out / "purchases.json").is_file():
             if now_ms() >= cutoff:
@@ -155,7 +208,7 @@ def run(root, out, connection_file):
         deadline = start + (EPOCH - 1) * 60000 - 5000
         time.sleep(max(0, (cutoff + 1000 - now_ms()) / 1000))
         scope = observer / "small"
-        pipeline_until(environment(scope), deadline, "anchor")
+        pipeline_until(environment(scope), deadline, "anchor", access=access)
         seen = read_json(scope / "entropy-seen.json")
         time.sleep(max(0, (start + (EPOCH - 2) * 60000 - now_ms()) / 1000))
         require(now_ms() < deadline, "preprod entropy arrived after the native submission budget")
@@ -168,7 +221,7 @@ def run(root, out, connection_file):
         wait_epoch(root, reader, EPOCH)
         idx = load_indices(root, set(), (EPOCH - 2) * 600, (EPOCH - 1) * 600)
         slot, = [s for s in idx if read_block(idx, s)["anchors"].get(txid) == anchor]
-        collect(root, out, observer, private, boot, slot, txid, cutoff + 552000)
+        collect(root, out, observer, private, boot, slot, txid, cutoff + 552000, access)
 
 
 if __name__ == "__main__":

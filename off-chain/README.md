@@ -117,7 +117,20 @@ Put the pinned node 11.0.1 and CLI 11.0.0.0 on PATH. Run
 `CARDANO_INIT_REQUIRE_DEVNET=1 just test` from the root. The task provisions
 its own Yaci settlement ledger, local node genesis path and Ogmios connection.
 The evidence operator reads the bundled preprod node configuration and public
-Koios history. The prospective case budgets 28 minutes. Set
+Koios history by default. To use Demeter for the preprod entropy read, supply
+the absolute path to an owner-only credential file with the single assignment
+`DEMETER_API_KEY="<project key>"`. The test reads this file as data.
+
+```sh
+K0NGO_TEST_PREPROD_ENV_FILE=/absolute/private/preprod.env CARDANO_INIT_REQUIRE_DEVNET=1 just test
+```
+
+Before starting the native chain, the observer checks the selected preprod
+source, checkpoint, era, recent parent link and a canonical tip at most five
+minutes old. It records that observation with the plan and installs the same
+history source for both policies. A failed preflight stops the run before
+offers open. A later outage can still make the committed event inconclusive.
+The prospective case budgets 28 minutes. Set
 `K0NGO_FINANCIAL_ARTIFACTS` to retain the public receipts, native proof
 bundles, winning-slot lists and certificates. Each run creates fresh wallets,
 a dedicated attestor key and a new controlled native genesis.
