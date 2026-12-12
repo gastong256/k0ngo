@@ -55,7 +55,10 @@ its outstanding policies retain their own claim and expiry paths.
 
 The integer, hex, address, CBOR and signature rules in the v1 Data ABI
 also apply to v2. File readers bound certificates and individual deployment
-wire objects to 8 KiB and public release manifests to 64 KiB before decoding. All profile IDs, versions and results are small integer
+wire objects to 8 KiB and public release manifests to 64 KiB before decoding.
+The CLI and browser file reader require UTF-8 JSON with unique decoded member
+names in each object. Escapes in a member name do not give it a second identity.
+All profile IDs, versions and results are small integer
 enums. Other public wire quantities are canonical decimal strings, except
 the library Settings seed output index (0..65535) and apply delay (a
 nonnegative JavaScript-safe integer in milliseconds). State H is the V3

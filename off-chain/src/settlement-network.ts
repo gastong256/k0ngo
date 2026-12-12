@@ -77,27 +77,42 @@ export async function readSettlement(
   return { network, slot: Number(tip.slot), hash: tip.hash as string, ms: BigInt(tip.time) * 1000n };
 }
 
-// Mesh convenience methods can return an empty list on an index failure. Preserve that distinction here.
-export async function readLovelaceBalance(provider: Pick<IFetcher, "get">, address: string) {
-  let total = 0n;
+// Only a complete response from the selected ledger can establish a balance or an absent token.
+export async function readAddressAssets(provider: Pick<IFetcher, "get">, address: string): Promise<Map<string, bigint>> {
+  const totals = new Map<string, bigint>();
   const seen = new Set<string>();
-  try {
-    for (let page = 1; page <= 1000; page++) {
-      const rows = await provider.get(`addresses/${address}/utxos?count=100&page=${page}&order=asc`);
-      if (!Array.isArray(rows) || rows.length > 100) return null;
-      if (!rows.length) return total;
-      for (const row of rows) {
-        if (row?.address !== address || typeof row.tx_hash !== "string" || !/^[a-f0-9]{64}$/.test(row.tx_hash) ||
-            !Number.isInteger(row.output_index) || row.output_index < 0 || row.output_index > 65535 ||
-            !Array.isArray(row.amount)) return null;
-        const ref = row.tx_hash + "#" + row.output_index;
-        const coins = row.amount.filter((v: { unit: string }) => v.unit === "lovelace");
-        const coin = coins[0]?.quantity;
-        if (coins.length !== 1 || seen.has(ref) || typeof coin !== "string" || !/^(0|[1-9][0-9]*)$/.test(coin)) return null;
-        seen.add(ref);
-        total += BigInt(coin);
+  const invalid = () => new Error("Malformed address UTxO response");
+  for (let page = 1; page <= 1000; page++) {
+    const rows = await provider.get(`addresses/${address}/utxos?count=100&page=${page}&order=asc`)
+      .catch(() => { throw new Error("Address UTxO index unavailable"); });
+    if (!Array.isArray(rows) || rows.length > 100) throw invalid();
+    if (rows.length === 0) return totals;
+    for (const row of rows) {
+      if (row?.address !== address || typeof row.tx_hash !== "string" || !/^[a-f0-9]{64}$/.test(row.tx_hash) ||
+          !Number.isInteger(row.output_index) || row.output_index < 0 || row.output_index > 65535 ||
+          !Array.isArray(row.amount)) throw invalid();
+      const ref = row.tx_hash + "#" + row.output_index;
+      if (seen.has(ref)) throw invalid();
+      seen.add(ref);
+      const units = new Set<string>();
+      for (const amount of row.amount) {
+        const unit = amount?.unit, quantity = amount?.quantity;
+        if (typeof unit !== "string" || (unit !== "lovelace" && !/^(?:[a-f0-9]{2}){28,60}$/.test(unit)) ||
+            units.has(unit) || typeof quantity !== "string" || !/^(0|[1-9][0-9]*)$/.test(quantity) ||
+            (unit !== "lovelace" && quantity === "0")) throw invalid();
+        units.add(unit);
+        totals.set(unit, (totals.get(unit) ?? 0n) + BigInt(quantity));
       }
+      if (!units.has("lovelace")) throw invalid();
     }
-  } catch { /* An index failure does not establish a balance. */ }
-  return null;
+  }
+  throw new Error("Address UTxO pagination limit exceeded");
+}
+
+export async function readLovelaceBalance(provider: Pick<IFetcher, "get">, address: string) {
+  try {
+    return (await readAddressAssets(provider, address)).get("lovelace") ?? 0n;
+  } catch {
+    return null;
+  }
 }

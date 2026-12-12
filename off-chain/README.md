@@ -72,6 +72,35 @@ and every output. A browser can supply public genesis and era readers through
 `SettlementSourcesV2`. Node operators can use `nodeSettlementSources` from
 `k0ngo-off-chain/node`. Use one provider instance per ledger.
 
+### Browser imports
+
+The browser export of `k0ngo-off-chain` includes the financial builders,
+ContractsLibrary Settings bindings and certificate verifiers. The build bundles
+the browser implementations of the Node primitives used by the pinned SDK.
+The export takes the same typed inputs as the Node library. Give a prepared
+transaction a wallet signer whose `getChangeAddress()` returns the full bech32
+payer address and whose signing operation requests the user's wallet consent.
+Use HTTPS or loopback for WebCrypto. [Mesh browser dependencies](https://meshjs.dev/guides/node-specific-imports)
+
+Read imported files from their original UTF-8 bytes or text. `readPublicJson`
+enforces byte limits and detects repeated member names before object decoding.
+Then apply the corresponding semantic validator. For example, a v2 certificate
+selected in the browser can be read as follows.
+
+```ts
+import { parseCertificateV2, publicFileLimits, readPublicJson } from "k0ngo-off-chain";
+
+const bytes = await file.slice(0, publicFileLimits.certificate + 1).arrayBuffer();
+const certificate = parseCertificateV2(readPublicJson(new Uint8Array(bytes), "certificate"));
+```
+
+Use the same reader with `"release"`, `"pins"` or `"policy"` for those files.
+The object validators accept values already decoded by a trusted reader.
+After a root build, run `npm run test:browser` from `off-chain/` to verify
+the two archived policies and their signatures in Chromium. Install the test
+browser with `npx playwright-core install chromium` or set `CHROMIUM_EXECUTABLE`
+to an installed Chromium binary.
+
 ## Financial integration
 
 Put the pinned node 11.0.1 and CLI 11.0.0.0 on PATH. Run

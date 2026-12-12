@@ -376,6 +376,25 @@ class AttestationV2(unittest.TestCase):
                 with self.assertRaises(Unavailable):
                     h.confirmed(obs)
 
+    def test_anchor_refresh_keeps_frozen_provenance_and_rechecks_chain_identity(self):
+        h, obs, _, _, table = self.histories(False)
+        captured = encoded(obs)
+        table["/"]["version"] = "0.1.1"
+        _, confirmation = h.confirmed(obs)
+        self.assertEqual(confirmation["apiVersion"], "0.1.1")
+        self.assertEqual(confirmation["depth"], 2160)
+        self.assertEqual(encoded(obs), captured)
+        frozen = obs["preprodAnchor"]
+        self.assertEqual(frozen["apiVersion"], "0.1.0")
+        for obj, key, value in (
+            (frozen["block"], "hash", "01" * 32), (frozen["parent"], "slot", frozen["parent"]["slot"] - 1),
+            (frozen, "checkpointHash", "02" * 32), (frozen, "sourceApi", "koios"),
+            (frozen, "apiVersion", "unknown"), (table["/"], "version", None),
+            (table["/genesis"], "network_magic", 2),
+        ):
+            with self.subTest(key=key), patch.dict(obj, {key: value}), self.assertRaises(Unavailable):
+                h.confirmed(obs)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

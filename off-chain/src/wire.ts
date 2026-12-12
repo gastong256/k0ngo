@@ -1,4 +1,5 @@
-import { mConStr, mConStr0, mConStr1, serializeData, type Data } from "@meshsdk/core";
+import { mConStr, mConStr0, mConStr1, type BuilderData, type Data } from "@meshsdk/core";
+import { fromBuilderToPlutusData } from "@meshsdk/core-cst";
 
 const maxInt = (1n << 63n) - 1n;
 
@@ -33,8 +34,13 @@ export function payeeData(p: Payee): Data {
   return mConStr0([payment, mConStr0([mConStr0([credential])])]);
 }
 
+// The public data encoder does not construct Mesh's general-purpose signing-key resolver.
+export function dataCbor(data: BuilderData): string {
+  return fromBuilderToPlutusData(data).toCbor().toString();
+}
+
 export function taggedBytes(prefix: string, data: Data): Uint8Array<ArrayBuffer> {
-  const cbor = serializeData(data);
+  const cbor = dataCbor({ type: "Mesh", content: data });
   const bytes = new Uint8Array(prefix.length + cbor.length / 2);
   bytes.set(new TextEncoder().encode(prefix));
   bytes.set(rawBytes(cbor), prefix.length);

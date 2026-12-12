@@ -31,7 +31,7 @@ from formats import (
     require,
     uint,
 )
-from settlement import Preprod, posix_sec, preprod_slot
+from settlement import Preprod, anchor_identity, posix_sec, preprod_slot
 
 SPKI_ED25519 = bytes.fromhex("302a300506032b6570032100")  # RFC 8410 SubjectPublicKeyInfo
 USAGE = (
@@ -295,7 +295,7 @@ def confirm(root, p, obs, opens, cutoff):
         idx = Preprod(s["preprodUrl"])
         h = obs["coveredHistory"]["anchorHash"]
         anchor = idx.anchor(h, opens, cutoff, True)
-        require(obs["preprodAnchor"] == anchor, "anchored history changed")
+        require(anchor_identity(obs["preprodAnchor"]) == anchor_identity(anchor), "anchored history changed")
         audit = fields(parse(read_file(root / "acceptance.json", 2048)), "seed", "acceptanceTx")
         audit = {
             "acceptanceTx": audit["acceptanceTx"],
@@ -308,7 +308,7 @@ def confirm(root, p, obs, opens, cutoff):
             and idx.block(proof["block"]["height"]) == proof["block"],
             "preprod history changed",
         )
-        return {**proof, "seed": audit["seed"], "templateHash": p["templateHash"]}, None
+        return {**proof, "seed": audit["seed"], "templateHash": p["templateHash"]}, {"apiVersion": anchor["apiVersion"]}
 
 
 def openssl(*args, pass_fds=()):
@@ -493,16 +493,17 @@ def run(args):
             match_result(cert_event, event)
             result["certificateSha256"] = digest(cert_data)
         if action == "attest":
-            audit, depth = confirm(root, p, f.obs, opens, cutoff)
+            audit, confirmation = confirm(root, p, f.obs, opens, cutoff)
             certificate = encoded(sign(work, event))
             records = root / "audits"
             records.mkdir(mode=0o700, exist_ok=True)
             name = audit["acceptanceTx"]
-            if depth is not None:
+            record = audit
+            if p["version"] == 2:
                 name += "-" + audit["policyId"]
                 audit["certificateSha256"] = digest(certificate)
+                record = {**audit, "confirmation": confirmation, "issuedAtMs": history_v2.now_ms()}
             path = records / (name + ".json")
-            record = audit if depth is None else {**audit, "confirmation": depth, "issuedAtMs": history_v2.now_ms()}
             try:
                 create_file(path, encoded(record))
             except FileExistsError:
@@ -511,6 +512,7 @@ def run(args):
                 require(all(previous[k] == value for k, value in audit.items()), "acceptance audit conflict")
             create_file(paths[1], certificate)
             result["certificateSha256"] = digest(certificate)
+            result["confirmationApiVersion"] = confirmation["apiVersion"]
         elif action == "export":
             files = {
                 "policy.json": encoded(p),

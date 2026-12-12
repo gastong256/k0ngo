@@ -14,6 +14,7 @@ export * from "./preprod.js";
 export * from "./settlement-network.js";
 export * from "./transactions.js";
 export * from "./policy-files.js";
+export * from "./public-json.js";
 export * from "./protocol-v2.js";
 export * from "./release-v2.js";
 export * from "./settlement-v2.js";

@@ -12,8 +12,9 @@ from unittest.mock import patch
 
 from formats import HERE, Invalid, Unavailable, digest, encoded, native, parse
 import pipeline
+from live_pipeline import active_datum
 from policy_binding import applied_policy
-from settlement import Preprod, preprod_slot
+from settlement import Preprod, posix_sec, preprod_slot
 from test_index import responses
 from yaci_scenario import preprod_has_transaction
 
@@ -364,6 +365,38 @@ class Attestation(unittest.TestCase):
         with patch("policy_binding.BLUEPRINT", self.root / "absent"):
             with self.assertRaises((Unavailable, FileNotFoundError)):
                 applied_policy(p, {"txId": "00" * 32, "outputIndex": 0})
+
+    def test_v1_provider_patch_preserves_frozen_purchase_and_audit(self):
+        p, opens, cutoff = pipeline.policy_at(self.scope)
+        observation = self.scope / "frozen/observation.json"
+        captured = observation.read_bytes()
+        obs = parse(captured)
+        audit = parse((CASES / "simulated-acceptances.json").read_bytes())["small"]
+        locator = {k: audit[k] for k in ("acceptanceTx", "seed")}
+        (self.scope / "acceptance.json").write_bytes(encoded(locator))
+        source = {"sourceDigest": "ab" * 32, "preprodUrl": "http://localhost", "coveredNode": self.scope}
+        (self.scope / "frozen/source.sha256").write_text(source["sourceDigest"])
+        datum = active_datum(VECTORS, p, posix_sec(cutoff) * 1000, audit["policyId"])
+        table = responses(cutoff, obs["coveredHistory"]["anchorHash"], audit["acceptanceTx"],
+                          datum.hex(), audit["policyId"], audit["stateAddress"])
+        idx = Preprod(source["preprodUrl"])
+        idx.get = lambda path: table["/" + path]
+        with (
+            patch.object(pipeline, "source_at", return_value=source),
+            patch.object(pipeline.covered, "history", return_value=obs["coveredHistory"]),
+            patch.object(pipeline, "Preprod", return_value=idx),
+        ):
+            for version in ("0.1.0", "0.1.1"):
+                table["/"]["version"] = version
+                self.assertEqual(pipeline.confirm(self.scope, p, obs, opens, cutoff), (audit, {"apiVersion": version}))
+            with patch.dict(table["/blocks/1001"], previous_block="cc" * 32), self.assertRaises(Unavailable):
+                pipeline.confirm(self.scope, p, obs, opens, cutoff)
+            for version in (None, "unknown"):
+                table["/"]["version"] = version
+                with self.assertRaises(Unavailable):
+                    pipeline.confirm(self.scope, p, obs, opens, cutoff)
+        self.assertEqual(obs, parse(captured))
+        self.assertEqual(observation.read_bytes(), captured)
 
 
 if __name__ == "__main__":

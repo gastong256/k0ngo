@@ -1,6 +1,6 @@
 import {
   deserializeAddress, deserializeDatum, guard, minCoin, mint, output, pubKeyAddress,
-  referenceInput, serializeAddressObj, serializeData, spend, toUtxo, TxBuilder, validity,
+  referenceInput, serializeAddressObj, spend, toUtxo, TxBuilder, validity,
   type BuiltTx, type Data, type Signer, type TxPart,
 } from "@meshsdk/core";
 import { derivePolicy, derivePolicyV2, policyTemplateV2, type SeedUtxo } from "./contract.js";
@@ -10,6 +10,7 @@ import {
   type DeploymentV1, type EventV1, type Payee, type PaymentKind, type PolicyTermsV1, type SpendActionV1,
 } from "./protocol.js";
 import { settingsRefFor } from "./settings.js";
+import { dataCbor } from "./wire.js";
 import { readSettlement, verifyRelease, type Release, type SettlementProvider } from "./settlement-network.js";
 
 import {
@@ -48,7 +49,7 @@ export function makePolicy(release: Release, seed: SeedUtxo, quote: Quote): Poli
 }
 
 function sameData(actual: string, expected: Data) {
-  return serializeData(deserializeDatum(actual), "JSON") === serializeData(expected);
+  return dataCbor({ type: "JSON", content: deserializeDatum(actual) }) === dataCbor({ type: "Mesh", content: expected });
 }
 
 async function singleton(provider: SettlementProvider, address: string, unit: string) {
@@ -77,7 +78,8 @@ async function permittingSettings(provider: SettlementProvider, release: Release
   const { utxo, datum } = await singleton(provider, ref.address, ref.policyId + ref.tokenName);
   const decoded = deserializeDatum(datum);
   if (Number(decoded.constructor) !== 0 || decoded.fields?.length !== 3 ||
-      serializeData(decoded.fields[0], "JSON") !== serializeData(riskSettingsData(false, release.deploymentId, terms.attestorKey))) {
+      dataCbor({ type: "JSON", content: decoded.fields[0] }) !==
+        dataCbor({ type: "Mesh", content: riskSettingsData(false, release.deploymentId, terms.attestorKey) })) {
     throw new Error("Active Settings do not permit these terms");
   }
   return utxo;

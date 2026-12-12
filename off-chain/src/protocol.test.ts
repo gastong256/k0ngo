@@ -50,6 +50,26 @@ it.each(v.cases)("reproduces the signed $name event and its payout classificatio
   expect(await qualifiesZero(d, { ...t, pool: e.pool }, e, item.signature)).toBe(item.qualifiesZero);
 });
 
+it("verifies the v1 event and terms supplied at invocation when a caller reuses its form", async () => {
+  const event = { ...zero };
+  const terms = { ...t };
+  const deployment = structuredClone(d);
+  const verification = qualifiesZero(deployment, terms, event, sig);
+  // The first digest is asynchronous. These writes precede its continuation.
+  event.contextDigest = "ab".repeat(32);
+  terms.attestorKey = "12".repeat(32);
+  deployment.checkpointHash = "34".repeat(32);
+  expect(await verification).toBe(true);
+});
+
+it("keeps an invalid pending v1 signature invalid when the form loads a signed positive fact", async () => {
+  const positive = v.cases.find((sample: { event: EventV1 }) => sample.event.result === 1);
+  const event = { ...zero };
+  const verification = qualifiesZero(d, t, event, positive.signature);
+  Object.assign(event, asEvent(positive.event));
+  expect(await verification).toBe(false);
+});
+
 it.each(v.mutationsOfZero)("rejects $name", async (m) => {
   const changed = { ...v.cases[0].event };
   if (m.field !== "signature") changed[m.field] = m.value;

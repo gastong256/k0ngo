@@ -1,9 +1,11 @@
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { minCoin, output, pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
+import { createServer, type ServerResponse } from "node:http";
+import { minCoin, output, pubKeyAddress, serializeAddressObj, YaciProvider } from "@meshsdk/core";
 import { expect, it } from "vitest";
 import { parseCertificate } from "./policy-files.js";
 import { addressOf, payeeOf, taggedPayment } from "./transactions.js";
-import { readLovelaceBalance, readSettlement, type SettlementProvider } from "./settlement-network.js";
+import { readAddressAssets, readLovelaceBalance, readSettlement, type SettlementProvider } from "./settlement-network.js";
 import { pilotQuote, receiptData } from "./protocol.js";
 
 const key = "12".repeat(28);
@@ -16,6 +18,44 @@ it("reports an unavailable balance when the index fails or repeats an output", a
   expect(await readLovelaceBalance(pages([row], [row]), address)).toBeNull();
   expect(await readLovelaceBalance(pages([{ ...row, address: "wrong" }]), address)).toBeNull();
   expect(await readLovelaceBalance({ get: async () => { throw new Error("unavailable"); } }, address)).toBeNull();
+});
+
+it("requires complete successful Yaci pages for ADA balances and policy-token absence", async () => {
+  const address = addressOf({ paymentKey: key, stake: null });
+  const token = "ab".repeat(28) + "4b30";
+  const row = { address, tx_hash: "cd".repeat(32), output_index: 0,
+    amount: [{ unit: "lovelace", quantity: "20000000" }, { unit: token, quantity: "1" }] };
+  let respond: (page: number, res: ServerResponse) => void = (_page, res) => res.end("[]");
+  const service = createServer((req, res) => {
+    const url = new URL(req.url!, "http://localhost");
+    res.setHeader("Content-Type", "application/json");
+    respond(Number(url.searchParams.get("page")), res);
+  });
+  service.listen(0, "127.0.0.1");
+  await once(service, "listening");
+  try {
+    const endpoint = "http://127.0.0.1:" + (service.address() as { port: number }).port + "/";
+    const provider = new YaciProvider(endpoint, endpoint);
+    expect(await readAddressAssets(provider, address)).toEqual(new Map());
+    respond = (page, res) => res.end(JSON.stringify(page === 1 ? [row] : []));
+    expect(await readAddressAssets(provider, address)).toEqual(new Map([["lovelace", 20000000n], [token, 1n]]));
+    for (const status of [429, 503]) {
+      respond = (page, res) => page === 1 ? res.end(JSON.stringify([row])) : res.writeHead(status).end("{}");
+      await expect(readAddressAssets(provider, address)).rejects.toThrow("unavailable");
+      expect(await readLovelaceBalance(provider, address)).toBeNull();
+    }
+    for (const bad of ["not JSON", JSON.stringify([{ ...row, amount: [row.amount[0], row.amount[0]] }]),
+      JSON.stringify([{ ...row, amount: [{ unit: "unknown", quantity: "1" }] }]),
+      JSON.stringify([{ ...row, amount: [row.amount[0], { unit: token, quantity: "-1" }] }])]) {
+      respond = (_page, res) => res.end(bad);
+      await expect(readAddressAssets(provider, address)).rejects.toThrow();
+    }
+    respond = (_page, res) => res.destroy();
+    await expect(readAddressAssets(provider, address)).rejects.toThrow("unavailable");
+  } finally {
+    service.closeAllConnections();
+    await new Promise<void>(resolve => service.close(() => resolve()));
+  }
 });
 it("preserves the entire testnet payee and excludes a mainnet address sharing the credentials", () => {
   for (const stake of [null, { kind: "key" as const, hash: key }, { kind: "script" as const, hash: key }]) {

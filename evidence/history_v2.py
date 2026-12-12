@@ -23,7 +23,7 @@ from formats import (
 )
 from policy_binding import applied_policy
 from profile_v2 import check_anchor_time, check_purchase_time, windows
-from settlement import CHECKPOINT, K, HistoryIndex, Preprod, posix_sec, preprod_slot
+from settlement import CHECKPOINT, K, HistoryIndex, Preprod, anchor_identity, posix_sec, preprod_slot
 from timing import millis
 
 BYRON = "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937"
@@ -431,7 +431,10 @@ class Histories:
         require(now >= self.w["claimFrom"], "covered epoch has not ended")
         chain = obs["coveredHistory"]
         anchor = self.anchor(chain)
-        require(anchor == obs["preprodAnchor"], "preprod anchor changed since freeze")
+        require(
+            anchor_identity(anchor, source_api=self.api) == anchor_identity(obs["preprodAnchor"], source_api=self.api),
+            "preprod anchor changed since freeze",
+        )
         start, tip = anchor["block"], self.entropy.block("latest")
         depth = 6 if self.local else K
         require(
@@ -483,6 +486,7 @@ class Histories:
         native_start = decimal(self.d["systemStartMs"])
         return {**proof, **provenance(self.p), "templateHash": self.p["templateHash"]}, {
             "anchor": start,
+            "apiVersion": anchor["apiVersion"],
             "depth": depth,
             "depthBlock": last,
             "tip": tip,

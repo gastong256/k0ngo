@@ -5,7 +5,7 @@ import re
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from formats import SHELLEY_MS, Unavailable, decimal, digest, hex_bytes, native, parse, require, uint
+from formats import SHELLEY_MS, Unavailable, decimal, digest, fields, hex_bytes, native, parse, require, uint
 
 CHECKPOINT = "c971bfb21d2732457f9febf79d9b02b20b9a3bef12c561a78b818bcb8b35a574"
 SHELLEY_SLOT = 86400
@@ -19,6 +19,29 @@ def preprod_slot(ms):
 
 def posix_sec(slot):
     return SHELLEY_MS // 1000 + slot - SHELLEY_SLOT
+
+
+def check_api_version(version):
+    require(
+        type(version) is str and re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", version),
+        "unsupported settlement API version response",
+    )
+
+
+def anchor_identity(anchor, *, source_api=None):
+    """Project a validated observation onto its chain identity, retaining provenance in the original."""
+    fields(anchor, "block", "parent", "checkpointHash", "apiVersion", *(("sourceApi",) if source_api else ()))
+    check_api_version(anchor["apiVersion"])
+    if source_api:
+        require(anchor["sourceApi"] == source_api, "preprod history adapter changed")
+    for point in (anchor["block"], anchor["parent"]):
+        fields(point, "height", "slot", "hash", "parent")
+        uint(point["height"])
+        uint(point["slot"])
+        hex_bytes(point["hash"], 32)
+        hex_bytes(point["parent"], 32)
+    hex_bytes(anchor["checkpointHash"], 32)
+    return anchor["block"], anchor["parent"], anchor["checkpointHash"], source_api
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -185,10 +208,7 @@ class Preprod(HistoryIndex):
         )
         self.identity(opens, block["slot"] + 1)
         version = self.api_version()
-        require(
-            type(version) is str and re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", version),
-            "unsupported settlement API version response",
-        )
+        check_api_version(version)
         tip = self.block("latest")
         require(
             tip["slot"] >= block["slot"] and tip["height"] >= n + (K if final else 0),

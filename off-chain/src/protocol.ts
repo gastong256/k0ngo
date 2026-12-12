@@ -139,13 +139,21 @@ export async function qualifiesZero(
   deployment: DeploymentV1, terms: PolicyTermsV1, event: EventV1, signature: string,
 ): Promise<boolean> {
   try {
-    if (event.result !== 0 || event.pool !== terms.pool || event.epoch !== terms.epoch ||
-        event.attestorKey !== terms.attestorKey || event.coveredReset !== deployment.coveredReset ||
-        event.deploymentId !== terms.deploymentId || event.deploymentId !== await deploymentId(deployment)) {
+    // An event contains only scalars. Keep the selectors and encoder on the same snapshot.
+    const fact = { ...event };
+    const release = structuredClone(deployment);
+    const { pool, epoch, attestorKey, deploymentId: domain } = terms;
+    if (fact.result !== 0 || fact.pool !== pool || fact.epoch !== epoch ||
+        fact.attestorKey !== attestorKey || fact.coveredReset !== release.coveredReset ||
+        fact.deploymentId !== domain) {
       return false;
     }
-    const key = await crypto.subtle.importKey("raw", rawBytes(hex(terms.attestorKey, 32)), "Ed25519", false, ["verify"]);
-    return await crypto.subtle.verify("Ed25519", key, rawBytes(hex(signature, 64)), eventMessage(event));
+    const message = eventMessage(fact);
+    const keyBytes = rawBytes(hex(attestorKey, 32));
+    const signatureBytes = rawBytes(hex(signature, 64));
+    if (domain !== await deploymentId(release)) return false;
+    const key = await crypto.subtle.importKey("raw", keyBytes, "Ed25519", false, ["verify"]);
+    return await crypto.subtle.verify("Ed25519", key, signatureBytes, message);
   } catch {
     return false;
   }

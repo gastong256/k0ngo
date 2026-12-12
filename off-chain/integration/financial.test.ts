@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PolicyTransactions, confirmOutputs, deploymentIdV2, derivePolicyV2, eventMessageV2, hasBundledBlueprint,
   mintRedeemer, parseCertificateV2, payeeOf, pilotQuote, policyDatumV2, policyTemplateV2, policyWindowsV2,
-  observeSettlementV2, readLovelaceBalance, readSettlement, receiptDataV2, riskSettingsData, settingsRefFor, settingsScriptFor,
+  observeSettlementV2, readAddressAssets, readPublicJson, readLovelaceBalance, readSettlement, receiptDataV2, riskSettingsData, settingsRefFor, settingsScriptFor,
   spendRedeemerV2, stateTokenName, taggedPayment, type CertificateV2, type DeploymentV2, type ManifestV2, type Policy,
   type RegistrationReader, type Prepared, type ReleasePinsV2,
 } from "../src/index.js";
@@ -48,9 +48,8 @@ async function until<T>(read: () => Promise<T>, ready: (v: T) => boolean, timeou
   } while (Date.now() < end);
   throw new Error("Timed out waiting for indexed financial state");
 }
-const live = (n: YaciProvider, addr: string) => n.fetchAddressUTxOs(addr);
 const ada = async (n: YaciProvider, addr: string) =>
-  (await live(n, addr)).reduce((sum, u) => sum + toUtxo(u).value.lovelace, 0n);
+  (await readAddressAssets(n, addr)).get("lovelace") ?? 0n;
 
 async function role(n: YaciProvider, fund: boolean) {
   const wallet = new MeshWallet({ networkId: 0, fetcher: n, submitter: n,
@@ -61,7 +60,7 @@ async function role(n: YaciProvider, fund: boolean) {
     await n.addressTopup(address, "8");
     await n.addressTopup(address, "350");
     await n.addressTopup(address, "355");
-    await until(() => live(n, address), us => us.length >= 3);
+    await until(() => n.fetchAddressUTxOs(address), us => us.length >= 3);
   }
   return { wallet, address, payee: payeeOf(address) };
 }
@@ -83,7 +82,7 @@ type Role = Roles["buyer"];
 type Covered = Pick<DeploymentV2, "systemStartMs" | "checkpointSlot" | "checkpointHash" | "coveredReset">;
 const seedOf = (u: UTxO) => ({ txHash: u.input.txHash, outputIndex: u.input.outputIndex });
 async function seed(n: YaciProvider, r: Role) {
-  const candidates = (await live(n, r.address)).filter(u => u.output.amount.length === 1 && !u.output.plutusData &&
+  const candidates = (await n.fetchAddressUTxOs(r.address)).filter(u => u.output.amount.length === 1 && !u.output.plutusData &&
     !u.output.scriptRef && toUtxo(u).value.lovelace > 10_000_000n);
   if (!candidates[0]) throw new Error("Dedicated funding seed unavailable");
   return candidates[0];
@@ -92,7 +91,7 @@ async function deliver(r: Roles, built: BuiltTx, who: Role) {
   await built.sign({ signers: who.wallet });
   await built.submit();
   const { outputs } = await confirmOutputs(r.n, built);
-  await until(() => live(r.n, who.address), us => us.some(u => u.input.txHash === built.txHash));
+  await until(() => r.n.fetchAddressUTxOs(who.address), us => us.some(u => u.input.txHash === built.txHash));
   return outputs;
 }
 async function configure(r: Roles, covered: Covered, key: string, registration: RegistrationReader) {
@@ -116,7 +115,7 @@ async function configure(r: Roles, covered: Covered, key: string, registration: 
   const auth = { kind: "key" as const, hash: settings.authKeyHash };
   await deliver(r, await r.builder.build(launchParts({ script, seedUtxo: u, datum, applyAuth: auth,
     minUtxoLovelace: 4_000_000n }), { payer: r.operator.address }), r.operator);
-  const find = async () => (await live(r.n, ref.address)).find(u => u.output.amount.some(a => a.unit === ref.policyId + ref.tokenName))!;
+  const find = async () => (await r.n.fetchAddressUTxOs(ref.address)).find(u => u.output.amount.some(a => a.unit === ref.policyId + ref.tokenName))!;
   const pause = async () => {
     const at = async () => Number((await readSettlement(r.n, r.settlement)).ms);
     const timing = { validFrom: await at(), applyDelay: 0, ttlMs: 15000 };
@@ -141,7 +140,7 @@ async function confirmed(r: Roles, prepared: Prepared, who: Role, label: string)
   await prepared.sign(who.wallet);
   await prepared.submit();
   const res = await prepared.confirm();
-  await until(() => live(r.n, who.address), us => us.some(u => u.input.txHash === prepared.body.txHash));
+  await until(() => r.n.fetchAddressUTxOs(who.address), us => us.some(u => u.input.txHash === prepared.body.txHash));
   save(join(r.recordDir, res.info.hash + ".json"), { operation: label, policy: prepared.policy, inclusion: res.info,
     validity: prepared.body.validity, outputs: res.outputs.map(u => ({ index: u.input.outputIndex, address: u.output.address,
       amount: u.output.amount, datum: u.output.plutusData ?? null })) });
@@ -179,6 +178,7 @@ async function accept(r: Roles, s: Setup, p: Policy) {
   const active = outputs.filter(u => u.output.address === id.address && u.output.plutusData === serializeData(policyDatumV2("Active", p.terms)));
   expect(active.length).toBe(1);
   expect(toUtxo(active[0]!).value).toEqual({ lovelace: pilotQuote.reserve, [id.unit]: 1n });
+  expect((await readAddressAssets(r.n, id.address)).get(id.unit)).toBe(1n);
   const acceptedMs = r.builder.timeAt(Number(info.slot));
   expect(BigInt(acceptedMs)).toBeLessThan(p.terms.quoteUntilMs);
   expect(BigInt(info.slot)).toBeLessThan(BigInt(info.invalidAfter));
@@ -208,7 +208,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
   it("confirms cancellation, a stale race and payout controls in a separate synthetic attack fixture", async () => {
     const r = await roles(directory("attack-controls"));
     const observed = await readLovelaceBalance(r.n, r.buyer.address);
-    expect(observed).toBe(await ada(r.n, r.buyer.address));
+    expect(observed).toBe((await r.n.fetchAddressUTxOs(r.buyer.address)).reduce((sum, u) => sum + toUtxo(u).value.lovelace, 0n));
     expect(observed).toBeGreaterThan(0n);
     note("CLI balance reader on funded Yaci buyer (lovelace)", observed);
     const keys = await crypto.subtle.generateKey("Ed25519", false, ["sign", "verify"]);
@@ -256,7 +256,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     const { coinsPerUtxoSize } = await r.n.fetchProtocolParameters();
     for (const [i, p] of [a, b].entries()) {
       const id = ids[i];
-      pair.push(spend.plutus({ utxo: (await live(r.n, id.address))[0]!, script: i === 0 ? { reference: scriptRef } : id.script,
+      pair.push(spend.plutus({ utxo: (await r.n.fetchAddressUTxOs(id.address))[0]!, script: i === 0 ? { reference: scriptRef } : id.script,
         redeemer: { data: spendRedeemerV2({ kind: "Accept" }) } }),
         output({ address: id.address, value: { lovelace: pilotQuote.reserve, [id.unit]: 1n },
           datum: { type: "inline", data: policyDatumV2("Active", p.terms) } }),
@@ -302,7 +302,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     expect(await ada(r.n, target)).toBe(prior + amount);
     await rejectedSpent(r, duplicate);
     await expect(s.client.buildClaim(r.buyer.address, a, cert)).rejects.toThrow(/state UTxO unavailable/);
-    expect((await live(r.n, id.address)).some(u => u.output.amount.some(a => a.unit === id.unit))).toBe(false);
+    expect((await readAddressAssets(r.n, id.address)).has(id.unit)).toBe(false);
     save(join(r.recordDir, "checks.json"), { settlement: r.settlement, fixture: "synthetic financial negative controls",
       cancellation: cancel.body.txHash, rejectedCompetingAcceptance: compete.body.txHash, fundedPolicy: a.terms.policyId,
       confirmedPayout: result.info.hash, beneficiaryDelta: (await ada(r.n, target)) - prior,
@@ -383,7 +383,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
       expect(await exited).toEqual([0, null]);
       const paid: string[] = [], expired: string[] = [], positives: Policy[] = [];
       for (const [name, p] of Object.entries(policies)) {
-        const fact = results[name], cert = parseCertificateV2(json(join(dir, name, "certificate.json")));
+        const fact = results[name], cert = parseCertificateV2(readPublicJson(readFileSync(join(dir, name, "certificate.json")), "certificate"));
         expect(fact.checked).toBe(600);
         expect(cert.event.result).toBe(Number(fact.eligible > 0));
         if (fact.outcome === "VALID_K_POSITIVE") {
@@ -402,7 +402,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
         expect(await ada(r.n, r.beneficiary.address)).toBe(before + pilotQuote.reserve);
         await rejectedSpent(r, duplicate);
         const id = derivePolicyV2(s.deployment, p.seed, s.pins.templateHash);
-        expect((await live(r.n, id.address)).some(u => u.output.amount.some(a => a.unit === id.unit))).toBe(false);
+        expect((await readAddressAssets(r.n, id.address)).has(id.unit)).toBe(false);
         paid.push(res.info.hash);
         save(join(dir, name + "-payout.json"), { tx: res.info, beneficiaryLovelaceBefore: before,
           beneficiaryLovelaceAfter: await ada(r.n, r.beneficiary.address), rejectedDuplicate: duplicate.body.txHash });
@@ -419,7 +419,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
         receipt(res.outputs, p, "ReserveReturn", r.lender.address, pilotQuote.reserve);
         expect(await ada(r.n, r.lender.address)).toBe(before + pilotQuote.reserve);
         const id = derivePolicyV2(s.deployment, p.seed, s.pins.templateHash);
-        expect((await live(r.n, id.address)).some(u => u.output.amount.some(a => a.unit === id.unit))).toBe(false);
+        expect((await readAddressAssets(r.n, id.address)).has(id.unit)).toBe(false);
         expired.push(res.info.hash);
         save(join(dir, p.terms.pool + "-expiry.json"), { tx: res.info, providerLovelaceBefore: before,
           providerLovelaceAfter: await ada(r.n, r.lender.address), claimUntilMs: w.claimUntil });

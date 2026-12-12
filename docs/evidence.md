@@ -6,7 +6,7 @@
 
 For an identified pool and complete epoch on the declared chain, every leadership evaluation is valid and none grants eligibility. Observed absence of blocks cannot establish this claim.
 
-The local CLI freezes authenticated context, generates native proofs, verifies all 600 slots and issues a domain-bound Ed25519 certificate. The v2 integration exercises both settlement profiles using simulated purchases. The local-profile run incorporated a future public preprod block into a fresh native chain. A funded v2 purchase, claim and expiry still require confirmation on their settlement ledger. [Operator CLI](../evidence/pipeline.py)
+The local CLI freezes authenticated context, verifies all 600 native proofs and issues a domain-bound Ed25519 certificate. At revision `07ef8b24b059d1705a0d50ba3cd01fe7c87fdc19`, Yaci confirmed two funded v2 purchases before the cutoff for epoch 5 on the covered chain, `k0ngo-native-conway`. Public preprod supplied the future entropy block. The small pool had zero eligible slots and its beneficiary received 20 ADA. The large pool had 124 eligible slots and its provider recovered 20 ADA at expiry. Separate evidence fixtures exercise simulated purchases on both profiles. Funded public preprod settlement and browser-wallet consent remain pending. [Confirmed Yaci measurements](../evidence/fixture/financial-v2/measurements.json) · [Operator CLI](../evidence/pipeline.py)
 
 ## Acceptance procedure
 
@@ -81,7 +81,10 @@ identity, selected anchor and parent, native inclusion, subsequent native
 header and both epoch transitions. Freeze that common record once before
 generating proofs. Keep later canonical-depth observations and each policy's
 purchase history outside its frozen digest, so that additional confirmations
-or another policy do not alter a common fact. Record the first public anchor
+or another policy do not alter a common fact. The attestor preserves the captured
+API version in that digest. On refresh it validates the source response, compares the
+complete block, parent, checkpoint and configured adapter, and reports the current
+API version with issuance. V2 also records it with the depth observation. Record the first public anchor
 visibility, native inclusion, predictability boundary, epoch end, depth
 confirmation, issuance and terminal confirmations separately.
 
