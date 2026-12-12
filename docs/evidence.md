@@ -6,7 +6,7 @@
 
 For an identified pool and complete epoch on the declared chain, every leadership evaluation is valid and none grants eligibility. Observed absence of blocks cannot establish this claim.
 
-The local CLI freezes authenticated context, generates native proofs, verifies the complete interval and issues an Ed25519 event certificate. Its historical integration test used a real transaction on a fresh controlled chain and a simulated preprod history. A live prospective purchase and settlement on preprod still require a separate run. [Operator CLI](../evidence/pipeline.py)
+The local CLI freezes authenticated context, generates native proofs, verifies all 600 slots and issues a domain-bound Ed25519 certificate. The v2 integration exercises both settlement profiles using simulated purchases. The local-profile run incorporated a future public preprod block into a fresh native chain. A funded v2 purchase, claim and expiry still require confirmation on their settlement ledger. [Operator CLI](../evidence/pipeline.py)
 
 ## Acceptance procedure
 
@@ -61,9 +61,9 @@ pair before funding. A claimant’s receipt alone cannot authenticate the purcha
 The six-successor local and 2,160-successor public policies both authenticate
 preprod’s genesis security parameter as 2,160. Use separate attestor keys
 and versioned domains. A local certificate must fail on every preprod profile.
-The evidence CLI issues v1 certificates. The v2 wire commands and clock
-predicates implement the revised interface. V2 source acquisition, signing
-and confirmed settlement require the corresponding deployment and readers. [Profile decision](../spec/k0ngo.md#prospective-deployment-profiles) · [Timing budget](praos-feasibility.md#settlement-profiles-and-time-budget)
+The evidence CLI selects the signing domain, purchase reader, entropy depth
+and clocks from the independently installed release. The local observer checks
+Yaci Store and the node serving its era summaries before recording a purchase. [Profile decision](../spec/k0ngo.md#prospective-deployment-profiles) · [Timing budget](praos-feasibility.md#settlement-profiles-and-time-budget)
 
 ## V2 evidence boundary
 
@@ -88,14 +88,181 @@ confirmation, issuance and terminal confirmations separately.
 Before issuing the shared certificate the attestor verifies a genuine
 pre-cutoff acceptance on the specified settlement ledger. Its confirmed
 Active output must match the fact's D, profile through D, pool, epoch and
-attestor key. Each sale has its
-own auditable acceptance record, including policy ID, seed, confirmed Active
+attestor key. Each sale has its own auditable acceptance record, including
+policy ID, seed, confirmed Active
 output and canonical block. The local observer also retains its first receipt
 time on a trusted UTC clock. Custody of that record and the release pins
 belongs to the independent observer. A claimant-supplied JSON file cannot
-establish ledger membership. The wire tests exercise all three clocks and
-both signature domains using recorded coordinates and synthetic signatures.
+establish ledger membership. The wire fixtures exercise all three clocks and
+both signature domains. The v2 pipeline archives also carry signatures
+issued after full native scans.
 [Profile verification](../evidence/test_profile_v2.py) · [Verifier profiles](../spec/interfaces.md#clock-purchase-and-anchor)
+
+### V2 operator setup
+
+Use an owner-controlled event directory per deployment, pool and epoch. Install
+the event selection before schedules are known. The observer owns its clock,
+source configuration, first observations and signing process. Multiple funded
+policies can select the same frozen event. Linux, Python 3.11+, OpenSSL 3,
+the pinned Go module, node 11.0.1 / CLI 11.0.0.0 and Aiken
+v1.1.24+bacbeb3 are the supported tools. Build the verifier with
+`just build-evidence` and the blueprint with `just build-on-chain`.
+
+| Operator input in `K0NGO_AUTHORITY` | Contents |
+| --- | --- |
+| `release-pins.json` | Independently installed `profile`, `deploymentId`, `templateHash`, `attestorKey`. Use the release operator's admitted manifest and dedicated public key. |
+| `policy.json` | Exact keys `version` (integer 2), `deployment` (the manifest's public deployment), `deploymentId`, `pool` (28-byte lowercase hex), `epoch` (canonical decimal string), `templateHash`, `attestorKey`. The CLI recomputes D and checks the pins. |
+| `history.json` | Exact keys `preprodApi`, `preprodUrl`, `preprodConfig`. Profile 1 additionally requires `yaciGenesis`, the path to the **original raw** Shelley genesis of its settlement node. File paths can be relative to the event directory. |
+| `acceptance.json` | The public transaction locator `{"acceptanceTx":"…","seed":{"txId":"…","outputIndex":0}}`. The operator derives H by applying the admitted v2 blueprint to the deployment and original seed. Supply the relevant locator for each policy. |
+| `sources.json` | After native inclusion, install `coveredNode`, `vrfVkey`, `bootSlot`, `inclusionSlot`, `inclusionTx`. The historical reader proves these locations against the validated native database. |
+| `K0NGO_ATTESTOR_KEY` | Path to the dedicated, owner-only Ed25519 PEM on the signing host. The pool operator separately supplies an owner-only VRF signing-key path to `prove`. |
+
+At release admission use `checkManifestV2` to authenticate the Settings policy
+and declarations. Compare the central blueprint with the installed template pin.
+The v2 public test examples include an event policy and an example pins file for
+each profile. Distribution of operational pins requires a trusted channel.
+[Release admission](../off-chain/src/release-v2.ts) · [Example policy](../evidence/fixture/v2/yaci/small/policy.json) · [Example pins](../evidence/fixture/v2/yaci/release-pins.json)
+
+For either profile, `preprodApi: "blockfrost"` selects the authority's
+Blockfrost-compatible endpoint. Profile 2 uses that same endpoint for purchase
+and entropy. `K0NGO_PREPROD_PROJECT_ID` supplies an optional private credential.
+Profile 1 also supports `preprodApi: "koios"` with the canonical preprod
+Koios v1 base for entropy. `preprodConfig` names an independently installed
+node configuration containing the canonical Byron and Shelley genesis hashes.
+Both readers verify the magic, security parameter, era clock and canonical
+height-46 Shelley checkpoint. [Preprod configuration](https://book.world.dev.cardano.org/environments/preprod/config.json) · [Reader implementation](../evidence/history_v2.py)
+
+For Yaci, the observer reads the authorized local `INDEXER_URL` and
+`OGMIOS_URL` from the environment or the public root `.env`. Use the
+settlement Store and the Ogmios instance for its backing node. The persistent
+Yaci dev target publishes both keys. An ephemeral test owner can supply them
+directly to the observer. Missing connections return INDETERMINATE.
+Ogmios v7 supports stateless HTTP POST
+on the same host and path as the WebSocket URL. The observer corroborates
+the node's start time and tip against the raw genesis, block one and
+canonical Store height. The selected one-second era must cover the full
+half-open purchase interval. [Ogmios v7 HTTP interface](https://github.com/CardanoSolutions/ogmios/blob/v7.0.0/server/src/Ogmios/App/Server/Http.hs) · [Era reader](../evidence/era_observer.py)
+
+### V2 purchase, generation and issuance
+
+1. For a Yaci purchase, run `python3 evidence/pipeline.py observe` while the
+   accepted output is unspent and before the cutoff. The reader checks the
+   canonical path from block one, transaction membership and validity bounds,
+   the unique funded Active output and its exact unspent reference. It reads
+   UTC **after** these checks. It stores the first receipt under
+   `observed/<acceptanceTx>-<policyId>.json`. Protect this directory from
+   claimant writes. A late first read fails. Subsequent issuance rechecks
+   history and the stored receipt even if the policy has since resolved.
+   Preprod settlement establishes the purchase through canonical history
+   leading to the precommitted anchor parent.
+2. Run `python3 evidence/pipeline.py anchor` after the preprod entropy target
+   becomes available. It locates the first qualifying canonical block, checks its
+   parent and writes `entropy-seen.json` exactly once. Submit the returned
+   `anchor.hash` on the covered chain in E−2 and record the inclusion locator.
+   The verifier independently checks selection and native inclusion at freeze.
+3. With the native immutable point in E, run `freeze`, then give the operator
+   `policy.json`, the public release pins and the three public frozen files.
+   `prove` accepts the authorized pool key path. `verify` scans the submitted
+   proof stream to EOF for both K=0 and K>0. The 52,840-byte native format,
+   file limits and exit codes are described below.
+4. After the epoch ends, run `attest` with the authorized key. It verifies the
+   bundle, canonical purchase, native lineage, anchor and **every** required
+   successor link. Insufficient depth returns exit 3 with
+   `condition="awaiting_anchor_depth"` and the observed and required counts.
+   Retry after the chain advances. Both inspection and archive import check
+   an accompanying certificate before starting the native scan.
+5. `audits/<acceptanceTx>-<policyId>.json` keeps the full accepted datum,
+   recipient address as Plutus Data CBOR, quote, payout, validity bounds,
+   block, first issuance, depth observation and certificate hash per policy.
+   A retry preserves the first receipt. The certificate carries the shared
+   event under `K0NGO/EVENT/2`. The deployment and signer determine its
+   settlement domain. Only a verified zero fact qualifies for Claim.
+
+```sh
+python3 evidence/pipeline.py freeze
+python3 evidence/pipeline.py prove "$OPERATOR_VRF_KEY_PATH" pool.slots
+python3 evidence/pipeline.py verify pool.slots
+python3 evidence/pipeline.py attest pool.slots event.json
+python3 evidence/pipeline.py inspect pool.slots event.json
+python3 evidence/pipeline.py export pool.slots public-archive event.json
+python3 evidence/pipeline.py import public-archive
+```
+
+The issuer caps each command at 30 seconds and each HTTP read at 256 KiB
+and three seconds. It checks up to 8,192 headers per ancestry walk.
+Blockfrost and Koios supply at most 100 successors per page. Yaci Store
+2.0.7 serves canonical heights individually. A source that cannot deliver
+the required range within those limits gives an inconclusive result.
+SIGINT and SIGTERM cancel issuance. The observer stores private records
+locally and the browser can transfer the hashed public archive.
+[Yaci transaction history](https://github.com/bloxbean/yaci-store/blob/v2.0.7/stores-api/transaction-api/src/main/java/com/bloxbean/cardano/yaci/store/api/transaction/service/TransactionService.java) · [Yaci unspent outputs](https://github.com/bloxbean/yaci-store/blob/v2.0.7/stores-api/utxo-api/src/main/java/com/bloxbean/cardano/yaci/store/api/utxo/service/UtxoUtil.java)
+
+### V2 reproduction
+
+Run `just test-evidence` for offline replay. A separate verifier can import
+a signed example using public pins installed from a trusted checkout.
+
+```sh
+just build-evidence
+profile=evidence/fixture/v2/preprod
+export K0NGO_AUTHORITY="$(mktemp -d)"
+mkdir "$K0NGO_AUTHORITY/frozen"
+cp "$profile/release-pins.json" "$profile/small/policy.json" "$K0NGO_AUTHORITY/"
+cp "$profile/small/"{context,observation,pins}.json "$K0NGO_AUTHORITY/frozen/"
+python3 evidence/pipeline.py import "$profile/small"
+```
+
+With the pinned Haskell binaries on PATH, run one native integration at
+a time and use a fresh export path. These commands use disposable test
+authorities and simulate the funded settlement outputs. The first creates
+a fresh native chain and uses a loopback preprod index. The second reads
+real public preprod entropy, and depends on timely block production,
+indexing and native inclusion. The third accepts an explicitly authorized
+historical **test** node and public observation locator. It reopens a copy of
+the validated DB and generates proofs with that test operator's keys.
+
+```sh
+just build-on-chain
+just -f evidence/Justfile live-v2 build/runs/local
+just -f evidence/Justfile live-v2 build/runs/public-entropy --public-entropy "$PREPROD_NODE_CONFIG"
+just -f evidence/Justfile live-v2 build/runs/historical --history "$TEST_NODE" "$TEST_OBSERVATION"
+```
+
+### Measured v2 runs
+
+The verifier checked all 600 slots per pool against its registered key and
+positive effective stake. The native runner compared the complete winning
+slot lists with `cardano-cli query leadership-schedule` before issuance.
+Each proof stream is 52,840 bytes. Each signed JSON certificate is 988 bytes,
+including the signature over a 330-byte event message.
+
+| Settlement profile and covered epoch | Pool | Eligible slots | Generate (s) | Verify (s) | Attest (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Yaci, fresh native epoch 3 | Small | 1 | 0.110 | 0.101 | 18.590 |
+| Yaci, fresh native epoch 3 | Large | 127 | 0.111 | 0.100 | 18.835 |
+| Preprod, historical native epoch 5 | Small | 0 | 0.115 | 0.106 | 0.252 |
+| Preprod, historical native epoch 5 | Large | 112 | 0.117 | 0.105 | 0.257 |
+
+Times are per invocation on an Intel Core i5-12600K, Linux x86-64, with
+Go 1.27.4, Python 3.12.3 and OpenSSL 3.0.13. Attestation includes a new
+native scan and source checks after the depth is available. The Yaci-profile
+run waited on public Koios. Both pools were selected before the cutoff.
+The first qualifying preprod block was height 5,518,523. Its hash entered
+native block slot 759, and the signer checked six canonical successors.
+Both pools received positive certificates. Their settlement purchases and
+Ogmios responses were simulated. One earlier attempt missed the E−2
+inclusion window and stopped before issuance.
+[Local-profile measurements](../evidence/fixture/v2/yaci/measurements.json)
+
+The preprod-profile run reopened the historical native database. It used
+simulated purchase and entropy history, including 2,160 linked successors,
+to exercise issuance and verify the zero certificate. A separate public
+read found 742 successors of the historical native run's actual anchor at
+the time of checking. Another older public block supplied a complete
+2,160-link ancestry sample. The public fixtures establish native results
+and wire compatibility. A preprod purchase and payout require their own
+confirmed settlement transactions. The supported native epoch has 600 slots.
+[Preprod-profile measurements](../evidence/fixture/v2/preprod/measurements.json) · [Native reference](praos-feasibility.md)
 
 ## V1 certificate boundary
 
@@ -114,7 +281,7 @@ historical proof digests and a synthetic anchor and signing identity. They
 test interoperability. A prospective demonstration requires actual pre-cutoff
 acceptance and the specified cross-chain inclusion. [V1 signed bytes and anchor rule](../spec/interfaces.md#signed-reusable-event) · [Vectors](../protocol/v1/vectors.json)
 
-## Local evidence commands
+## V1 local evidence commands
 
 From the repository root, run `just build-evidence` and `just test-evidence`.
 The offline suite replays the original Haskell vectors, imports both signed

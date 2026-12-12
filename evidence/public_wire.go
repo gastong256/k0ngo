@@ -178,7 +178,7 @@ func activeView(raw []byte) (map[string]any, error) {
 	}
 	return map[string]any{"policyId": hex.EncodeToString(t.Policy), "deploymentId": hex.EncodeToString(t.Deployment),
 		"pool": hex.EncodeToString(t.Pool), "epoch": fmt.Sprint(t.Epoch), "attestorKey": hex.EncodeToString(t.Attestor),
-		"quoteUntilMs": t.Quote, "address": address.String()}, nil
+		"quoteUntilMs": t.Quote, "address": address.String(), "beneficiaryCbor": hex.EncodeToString(t.Beneficiary)}, nil
 }
 
 func publicWire(name string) error {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local K0NGO v1 generation, exhaustive verification and authorized issuance."""
+"""Local K0NGO proof generation, exhaustive verification and authorized issuance."""
 
 from contextlib import contextmanager
 import os
@@ -10,6 +10,8 @@ import sys
 import tempfile
 
 import covered
+import history_v2
+import profile_v2
 from policy_binding import applied_policy
 from formats import (
     BUNDLE_SIZE,
@@ -33,7 +35,7 @@ from settlement import Preprod, posix_sec, preprod_slot
 
 SPKI_ED25519 = bytes.fromhex("302a300506032b6570032100")  # RFC 8410 SubjectPublicKeyInfo
 USAGE = (
-    "pipeline.py freeze | prove VRF.skey OUT.slots | verify PROOFS | attest PROOFS OUT.json"
+    "pipeline.py observe | anchor | freeze | prove VRF.skey OUT.slots | verify PROOFS | attest PROOFS OUT.json"
     " | inspect PROOFS CERT | export PROOFS NEW_DIR [CERT] | import DIR"
 )
 
@@ -42,6 +44,8 @@ USAGE = (
 def trusted(reason):
     try:
         yield
+    except history_v2.PendingDepth:
+        raise
     except (Invalid, Unavailable) as err:
         raise Unavailable(f"{reason} ({err})") from err
     except (ValueError, KeyError, TypeError, ArithmeticError, OSError) as err:
@@ -49,7 +53,7 @@ def trusted(reason):
 
 
 def policy_at(root):
-    with trusted("configured v1 policy unavailable or inconsistent"):
+    with trusted("configured policy unavailable or inconsistent"):
         p = fields(
             parse(read_file(root / "policy.json", 8192)),
             "version",
@@ -60,17 +64,25 @@ def policy_at(root):
             "attestorKey",
             "templateHash",
         )
-        require(
-            uint(p["version"]) == 1
-            and native("deployment-id", data=encoded(p["deployment"])) == p["deploymentId"],
-            "deployment differs from its independently installed ID",
-        )
+        version = uint(p["version"])
         hex_bytes(p["templateHash"], 28)
         hex_bytes(p["pool"], 28)
         hex_bytes(p["attestorKey"], 32)
         epoch = decimal(p["epoch"])
         require(3 <= epoch <= 2**32 - 1, "unsupported epoch")
         d = p["deployment"]
+        pins_path = root / "release-pins.json"
+        if version == 2:
+            pins = fields(parse(read_file(pins_path, 2048)), "profile", "deploymentId", "attestorKey", "templateHash")
+            require(uint(pins["profile"]) == d["profile"] and d["attestorKey"] == p["attestorKey"]
+                    and d["templateHash"] == p["templateHash"] and all(pins[k] == p[k] for k in
+                    ("deploymentId", "attestorKey", "templateHash")) and
+                    profile_v2.deployment_id(d) == p["deploymentId"], "policy differs from installed v2 release")
+            w = profile_v2.windows(d, epoch)
+            return p, preprod_slot(w["opens"]), w["entropyTargetSlot"] - 1
+        require(version == 1 and not pins_path.exists()
+                and native("deployment-id", data=encoded(d)) == p["deploymentId"],
+                "unsupported policy or deployment differs from independently installed ID")
         start = decimal(d["systemStartMs"])
         opens = preprod_slot(start + decimal(d["checkpointSlot"]) * 100 + 999)
         cutoff = preprod_slot(start + (600 * epoch - 1320) * 100)
@@ -79,7 +91,7 @@ def policy_at(root):
         return p, opens, cutoff
 
 
-def source_at(root):
+def source_at(root, version=1):
     with trusted("configured node or history index unavailable"):
         s = fields(
             parse(read_file(root / "sources.json", 8192)),
@@ -88,7 +100,7 @@ def source_at(root):
             "bootSlot",
             "inclusionSlot",
             "inclusionTx",
-            "preprodUrl",
+            *(("preprodUrl",) if version == 1 else ()),
         )
         return {
             **s,
@@ -112,14 +124,23 @@ def publish_directory(dest, files):
 
 
 def freeze(root, p, opens, cutoff):
-    s = source_at(root)
+    version = p["version"]
+    s = source_at(root, version)
     with trusted("cannot freeze context from the configured native node or entropy history"):
         ctx, obs = covered.snapshot(s["coveredNode"], s, p)
-        anchor = Preprod(s["preprodUrl"]).anchor(obs["coveredHistory"]["anchorHash"], opens, cutoff, False)
-        require(
-            posix_sec(anchor["block"]["slot"]) * 1000 <= ctx["systemStartMs"] + s["inclusionSlot"] * 100,
-            "covered transaction predates entropy",
-        )
+        source_pin = s["sourceDigest"]
+        if version == 2:
+            histories = history_v2.Histories(root, p)
+            if histories.local:
+                histories.settlement.checkpoint()
+            obs.update(version=2, settlement="yaci" if histories.local else "preprod",
+                       authority=history_v2.provenance(p))
+            anchor = histories.anchor(obs["coveredHistory"])
+            source_pin = digest(encoded([source_pin, histories.source_digest]))
+        else:
+            anchor = Preprod(s["preprodUrl"]).anchor(obs["coveredHistory"]["anchorHash"], opens, cutoff, False)
+            require(posix_sec(anchor["block"]["slot"]) * 1000 <= ctx["systemStartMs"] + s["inclusionSlot"] * 100,
+                    "covered transaction predates entropy")
         obs["preprodAnchor"] = anchor
         ob = encoded(obs)
         ctx["observationSha256"] = digest(ob)
@@ -131,7 +152,7 @@ def freeze(root, p, opens, cutoff):
             "context.json": cb,
             "observation.json": ob,
             "pins.json": pins,
-            "source.sha256": s["sourceDigest"].encode(),
+            "source.sha256": source_pin.encode(),
         },
     )
     return {"contextSha256": digest(cb), "observationSha256": digest(ob)}
@@ -172,11 +193,15 @@ class Frozen:
                 "totalActiveStake",
                 "coveredHistory",
                 "preprodAnchor",
+                *(("authority",) if p["version"] == 2 else ()),
             )
+            local = p["version"] == 2 and p["deployment"]["profile"] == 1
+            if p["version"] == 2:
+                require(obs["authority"] == history_v2.provenance(p), "frozen release or sources differ")
             require(
-                uint(obs["version"]) == 1
+                uint(obs["version"]) == p["version"]
                 and obs["coveredChain"] == "k0ngo-native-conway"
-                and obs["settlement"] == "preprod"
+                and obs["settlement"] == ("yaci" if local else "preprod")
                 and obs["node"] == "11.0.1"
                 and obs["cli"] == "11.0.0.0"
                 and obs["nodeRelease"] == covered.NODE_REV
@@ -193,7 +218,8 @@ class Frozen:
             )
             d, epoch = p["deployment"], int(p["epoch"])
             chain = obs["coveredHistory"]
-            fields(obs["preprodAnchor"], "block", "parent", "apiVersion", "checkpointHash")
+            fields(obs["preprodAnchor"], "block", "parent", "apiVersion", "checkpointHash",
+                   *(("sourceApi",) if p["version"] == 2 else ()))
             require(
                 digest(hex_bytes(ctx["genesis"]["shelley"], 32) + hex_bytes(chain["boot"]["hash"], 32))
                 == ctx["resetId"]
@@ -226,7 +252,8 @@ def check(work, frozen, proofs):
 def event_fields(p, f, proofs):
     ctx = f.ctx
     return {
-        "version": 1,
+        "version": p["version"],
+        **({"profile": p["deployment"]["profile"]} if p["version"] == 2 else {}),
         "deploymentId": p["deploymentId"],
         "settlementGenesis": p["deployment"]["settlementGenesis"],
         "coveredReset": ctx["resetId"],
@@ -238,7 +265,7 @@ def event_fields(p, f, proofs):
         "contextDigest": f.pin,
         "evidenceDigest": digest(proofs),
         "anchorHash": f.obs["coveredHistory"]["anchorHash"],
-        "verifierVersion": 1,
+        "verifierVersion": p["version"],
         "attestorKey": p["attestorKey"],
     }
 
@@ -252,16 +279,19 @@ def expected(p, f, proofs, scan):
 
 
 def confirm(root, p, obs, opens, cutoff):
-    s = source_at(root)
-    with trusted("canonical covered history, preprod anchor or timely Active acceptance unavailable"):
-        require(
-            read_file(root / "frozen/source.sha256", 64).decode() == s["sourceDigest"],
-            "configured sources changed since freeze",
-        )
-        require(
-            covered.history(s["coveredNode"], s, p, obs["immutableTip"]) == obs["coveredHistory"],
-            "covered history changed since freeze",
-        )
+    s = source_at(root, p["version"])
+    with trusted("canonical history or timely Active acceptance unavailable"):
+        histories = history_v2.Histories(root, p) if p["version"] == 2 else None
+        source_pin = s["sourceDigest"]
+        if histories:
+            source_pin = digest(encoded([source_pin, histories.source_digest]))
+        require(read_file(root / "frozen/source.sha256", 64).decode() == source_pin,
+                "configured sources changed since freeze")
+        confirmation = histories.confirmed(obs) if histories else None
+        require(covered.history(s["coveredNode"], s, p, obs["immutableTip"]) == obs["coveredHistory"],
+                "covered history changed since freeze")
+        if confirmation:
+            return confirmation
         idx = Preprod(s["preprodUrl"])
         h = obs["coveredHistory"]["anchorHash"]
         anchor = idx.anchor(h, opens, cutoff, True)
@@ -278,7 +308,7 @@ def confirm(root, p, obs, opens, cutoff):
             and idx.block(proof["block"]["height"]) == proof["block"],
             "preprod history changed",
         )
-        return {**proof, "seed": audit["seed"], "templateHash": p["templateHash"]}
+        return {**proof, "seed": audit["seed"], "templateHash": p["templateHash"]}, None
 
 
 def openssl(*args, pass_fds=()):
@@ -307,8 +337,13 @@ def verify_signature(work, public, msg, sig):
         raise Invalid("Ed25519 certificate signature rejected")
 
 
+def message(version, event):
+    codec = "v2-event-bytes" if version == 2 else "event-bytes"
+    return bytes.fromhex(native(codec, data=encoded(event)))
+
+
 def sign(work, event):
-    msg = bytes.fromhex(native("event-bytes", data=encoded(event)))
+    msg = message(event["version"], event)
     with trusted("configured Ed25519 signing key unavailable or unauthorized"):
         # Take a private copy once. Both OpenSSL calls see the same key. Keep
         # secret material on an anonymous Linux fd, including on interruption.
@@ -347,7 +382,7 @@ def certificate_input(work, data, p, f, proofs):
     cert = fields(parse(data), "event", "signature")
     hex_bytes(cert["signature"], 64)
     event = cert["event"]
-    msg = bytes.fromhex(native("event-bytes", data=encoded(event)))
+    msg = message(p["version"], event)
     if any(event[k] != value for k, value in event_fields(p, f, proofs).items()):
         raise Invalid("certificate differs from the authorized event or evidence digest")
     verify_signature(work, p["attestorKey"], msg, cert["signature"])
@@ -405,6 +440,8 @@ def import_archive(work, path, policy, frozen):
 
 def run(args):
     counts = {
+        "observe": (0,),
+        "anchor": (0,),
         "freeze": (0,),
         "prove": (2,),
         "verify": (1,),
@@ -419,6 +456,11 @@ def run(args):
     require("K0NGO_AUTHORITY" in os.environ, "operator authority directory unavailable")
     root = Path(os.environ["K0NGO_AUTHORITY"])
     p, opens, cutoff = policy_at(root)
+    if action in ("observe", "anchor"):
+        with trusted("cannot establish prospective observation"):
+            require(p["version"] == 2, "observation requires a v2 release")
+            histories = history_v2.Histories(root, p)
+            return histories.observe() if action == "observe" else histories.reveal()
     if action == "freeze":
         return freeze(root, p, opens, cutoff)
     f = Frozen(root, p)
@@ -451,15 +493,22 @@ def run(args):
             match_result(cert_event, event)
             result["certificateSha256"] = digest(cert_data)
         if action == "attest":
-            audit = confirm(root, p, f.obs, opens, cutoff)
+            audit, depth = confirm(root, p, f.obs, opens, cutoff)
             certificate = encoded(sign(work, event))
             records = root / "audits"
-            records.mkdir(exist_ok=True)
-            path = records / (audit["acceptanceTx"] + ".json")
+            records.mkdir(mode=0o700, exist_ok=True)
+            name = audit["acceptanceTx"]
+            if depth is not None:
+                name += "-" + audit["policyId"]
+                audit["certificateSha256"] = digest(certificate)
+            path = records / (name + ".json")
+            record = audit if depth is None else {**audit, "confirmation": depth, "issuedAtMs": history_v2.now_ms()}
             try:
-                create_file(path, encoded(audit))
+                create_file(path, encoded(record))
             except FileExistsError:
-                require(read_file(path, 4096) == encoded(audit), "acceptance audit conflict")
+                previous = parse(read_file(path, 16384))
+                fields(previous, *record)
+                require(all(previous[k] == value for k, value in audit.items()), "acceptance audit conflict")
             create_file(paths[1], certificate)
             result["certificateSha256"] = digest(certificate)
         elif action == "export":
@@ -490,6 +539,9 @@ if __name__ == "__main__":
         response, code = run(sys.argv[1:]), 0
     except Invalid as err:
         response, code = {"outcome": "INVALID", "reason": str(err)}, 2
+    except history_v2.PendingDepth as err:
+        response, code = ({"outcome": "INDETERMINATE", "condition": "awaiting_anchor_depth",
+                           "availableSuccessors": err.available, "requiredSuccessors": err.required}, 3)
     except Unavailable as err:
         response, code = {"outcome": "INDETERMINATE", "reason": str(err)}, 3
     except (OSError, KeyError, ValueError, TypeError, subprocess.SubprocessError, RecursionError):

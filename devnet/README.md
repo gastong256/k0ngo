@@ -30,6 +30,7 @@ work where you want a devnet to stay up.
 ```
 INDEXER_URL=http://localhost:8080/api/v1/
 INDEXER_PORT=8080
+OGMIOS_URL=ws://localhost:1337
 YACI_ADMIN_URL=http://localhost:10000
 ```
 

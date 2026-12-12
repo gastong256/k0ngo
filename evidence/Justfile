@@ -4,7 +4,7 @@ build:
 
 test: build
     go test -mod=readonly -count=1 -v ./...
-    python3 -m unittest -v test_gate test_pipeline test_timing_study test_profile_v2
+    python3 -m unittest -v test_gate test_pipeline test_timing_study test_profile_v2 test_attestation_v2
 
 # The release-matched cardano-node and cardano-cli must be on PATH.
 # Use a fresh destination for each independently keyed chain.
@@ -34,3 +34,8 @@ pipeline *args: build
 # Fresh native chain. The settlement index and its Active outputs are simulated.
 live-pipeline output: build
     python3 live_pipeline.py {{quote(output)}}
+
+# Real native proofs, Haskell oracle and v2 signer with simulated purchases.
+[positional-arguments]
+live-v2 +args: build
+    python3 -B live_v2.py "$@"

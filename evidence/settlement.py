@@ -26,10 +26,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-class Preprod:
-    def __init__(self, endpoint):
+class HistoryIndex:
+    def __init__(self, endpoint, token=None):
         url = urlsplit(endpoint)
-        local = url.scheme == "http" and url.hostname in ("127.0.0.1", "::1")
+        local = url.scheme == "http" and url.hostname in ("127.0.0.1", "::1", "localhost")
         require(
             (url.scheme == "https" or local)
             and url.hostname
@@ -39,21 +39,86 @@ class Preprod:
         self.endpoint = endpoint.rstrip("/")
         self.client = build_opener(NoRedirect())
         self.headers = {"Accept": "application/json"}
-        if token := os.environ.get("K0NGO_PREPROD_PROJECT_ID"):
+        if token:
             self.headers["project_id"] = token
 
-    def get(self, route):
+    def get(self, route, body=None):
         try:
-            req = Request(self.endpoint + "/" + route, headers=self.headers)
+            req = Request(self.endpoint + "/" + route, data=body, headers=self.headers)
             with self.client.open(req, timeout=3) as response:
                 raw = response.read(256 * 1024 + 1)
-            require(len(raw) <= 256 * 1024, "preprod response exceeds limit")
+            require(len(raw) <= 256 * 1024, "history response exceeds limit")
             return parse(raw)
         except Exception as err:
-            raise Unavailable("preprod historical read failed") from err
+            raise Unavailable("historical index read failed") from err
 
     def block(self, ref):
         return self.point(self.get("blocks/" + str(ref)))
+
+    def successors(self, current, size):
+        return self.get(f"blocks/{current['hash']}/next?count={size}")
+
+    def link(self, first, last):
+        count = last["height"] - first["height"]
+        require(0 <= count <= 8192, "unsupported ancestry range")
+        current = first
+        while current["height"] < last["height"]:
+            size = min(100, last["height"] - current["height"])
+            rows = self.successors(current, size)
+            require(type(rows) is list and len(rows) == size, "incomplete index ancestry")
+            for row in rows:
+                nxt = self.point(row)
+                require(
+                    nxt["height"] == current["height"] + 1
+                    and nxt["parent"] == current["hash"]
+                    and nxt["slot"] > current["slot"],
+                    "discontinuous index ancestry",
+                )
+                current = nxt
+        require(current == last, "canonical ancestry endpoints differ")
+
+    def active_output(self, txid, pid, policy, *, local=False):
+        utxos = self.get("txs/" + txid + "/utxos")
+        require(utxos["hash"] == txid, "wrong acceptance transaction outputs")
+        state = []
+        for out in utxos["outputs"]:
+            if any(v["unit"] == pid + "4b30" for v in out["amount"]):
+                state.append(out)
+        require(len(state) == 1, "missing unique accepted state output")
+        (out,) = state
+        amounts = sorted((v["unit"], v["quantity"]) for v in out["amount"])
+        require(
+            amounts == sorted([("lovelace", "20000000"), (pid + "4b30", "1")])
+            and out["reference_script_hash"] is None and out.get("script_ref") is None
+            and (not local or out["tx_hash"] == txid),
+            "unexpected accepted state value",
+        )
+        datum = out["inline_datum"]
+        require(type(datum) is str and 0 < len(datum) <= 8192, "unavailable Active datum")
+        datum_wire = hex_bytes(datum, len(datum) // 2)
+        view = native("active-view", data=datum_wire)
+        require(
+            view["policyId"] == pid
+            and view["address"] == out["address"]
+            and all(view[k] == policy[k] for k in ("deploymentId", "epoch", "pool", "attestorKey"))
+            and view["quoteUntilMs"] % 1000 == 0,
+            "confirmed Active terms differ",
+        )
+        terms = {}
+        if policy.get("version") == 2:
+            terms = {"activeDatumCbor": datum, "beneficiaryCbor": view["beneficiaryCbor"],
+                     "quoteUntilMs": view["quoteUntilMs"], "payoutLovelace": "20000000"}
+        return {
+            **terms,
+            "activeOutputIndex": uint(out["output_index"], 65535),
+            "activeDatumSha256": digest(datum_wire),
+            "stateAddress": view["address"],
+        }, view["quoteUntilMs"]
+
+
+class Preprod(HistoryIndex):
+    def __init__(self, endpoint):
+        super().__init__(endpoint, os.environ.get("K0NGO_PREPROD_PROJECT_ID"))
 
     @staticmethod
     def point(row):
@@ -70,8 +135,17 @@ class Preprod:
             "parent": row["previous_block"],
         }
 
+    def genesis(self):
+        return self.get("genesis")
+
+    def eras(self):
+        return self.get("network/eras")
+
+    def api_version(self):
+        return self.get("")["version"]
+
     def identity(self, opens, end):
-        g = self.get("genesis")
+        g = self.genesis()
         require(
             uint(g["network_magic"]) == 1
             and uint(g["system_start"]) == 1654041600
@@ -80,7 +154,7 @@ class Preprod:
         )
         cp = self.block("slot/86400")
         require(cp["hash"] == CHECKPOINT and cp["slot"] == SHELLEY_SLOT, "preprod checkpoint differs")
-        eras = self.get("network/eras")
+        eras = self.eras()
         require(isinstance(eras, list) and len(eras) <= 32, "unavailable preprod era history")
         for era in eras:
             start, last = era["start"], era["end"]
@@ -110,7 +184,7 @@ class Preprod:
             "incorrect entropy block or parent",
         )
         self.identity(opens, block["slot"] + 1)
-        version = self.get("")["version"]
+        version = self.api_version()
         require(
             type(version) is str and re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", version),
             "unsupported settlement API version response",
@@ -121,25 +195,6 @@ class Preprod:
             "preprod anchor has insufficient confirmations",
         )
         return {"block": block, "parent": parent, "apiVersion": version, "checkpointHash": CHECKPOINT}
-
-    def link_acceptance(self, accepted, parent):
-        count = parent["height"] - accepted["height"]
-        require(0 <= count <= 8192, "unsupported acceptance-to-anchor range")
-        current = accepted
-        while current["height"] < parent["height"]:
-            size = min(100, parent["height"] - current["height"])
-            rows = self.get(f"blocks/{current['hash']}/next?count={size}")
-            require(type(rows) is list and len(rows) == size, "incomplete preprod ancestry")
-            for row in rows:
-                nxt = self.point(row)
-                require(
-                    nxt["height"] == current["height"] + 1
-                    and nxt["parent"] == current["hash"]
-                    and nxt["slot"] > current["slot"],
-                    "discontinuous preprod ancestry",
-                )
-                current = nxt
-        require(current == parent, "acceptance did not lead to the entropy block")
 
     def acceptance(self, audit, policy, opens, cutoff, anchor):
         txid, pid = audit["acceptanceTx"], audit["policyId"]
@@ -159,46 +214,20 @@ class Preprod:
             and h < anchor["block"]["height"],
             "acceptance unavailable on canonical pre-cutoff history",
         )
-        self.link_acceptance(block, anchor["parent"])
+        self.link(block, anchor["parent"])
         i = uint(tx["index"], 65535)
         rows = self.get(f"blocks/{block['hash']}/txs?count=100&page={1 + i // 100}&order=asc")
         require(
             type(rows) is list and i % 100 < len(rows) <= 100 and rows[i % 100] == txid,
             "acceptance is absent at the confirmed block index",
         )
-        utxos = self.get("txs/" + txid + "/utxos")
-        require(utxos["hash"] == txid, "wrong acceptance transaction outputs")
-        state = []
-        for out in utxos["outputs"]:
-            if any(v["unit"] == pid + "4b30" for v in out["amount"]):
-                state.append(out)
-        require(len(state) == 1, "missing unique accepted state output")
-        (out,) = state
-        amounts = sorted((v["unit"], v["quantity"]) for v in out["amount"])
-        require(
-            amounts == sorted([("lovelace", "20000000"), (pid + "4b30", "1")])
-            and out["reference_script_hash"] is None,
-            "unexpected accepted state value",
-        )
-        datum = out["inline_datum"]
-        require(type(datum) is str and 0 < len(datum) <= 8192, "unavailable Active datum")
-        datum_wire = hex_bytes(datum, len(datum) // 2)
-        view = native("active-view", data=datum_wire)
-        require(
-            view["policyId"] == pid
-            and view["address"] == out["address"]
-            and all(view[k] == policy[k] for k in ("deploymentId", "epoch", "pool", "attestorKey"))
-            and view["quoteUntilMs"] % 1000 == 0
-            and hi <= preprod_slot(view["quoteUntilMs"]) <= cutoff,
-            "confirmed Active terms differ",
-        )
+        output, quote = self.active_output(txid, pid, policy)
+        require(hi <= preprod_slot(quote) <= cutoff, "confirmed quote outside purchase window")
         return {
             "acceptanceTx": txid,
             "policyId": pid,
             "block": block,
             "index": i,
-            "activeOutputIndex": uint(out["output_index"], 65535),
-            "activeDatumSha256": digest(datum_wire),
-            "stateAddress": view["address"],
             "validitySlots": [lo, hi],
+            **output,
         }

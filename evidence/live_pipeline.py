@@ -121,7 +121,7 @@ def active_datum(vectors, p, cutoff_ms, pid):
     raw = bytes.fromhex(vectors["abiCbor"]["active"])
     for old, new in [
         (bytes.fromhex(terms["policyId"]), bytes.fromhex(pid)),
-        (bytes.fromhex(terms["pool"]) + bytes([5]), bytes.fromhex(p["pool"]) + bytes([EPOCH])),
+        (bytes.fromhex(terms["pool"]) + bytes([5]), bytes.fromhex(p["pool"]) + bytes([int(p["epoch"])])),
         (bytes.fromhex(terms["deploymentId"]), bytes.fromhex(p["deploymentId"])),
         (bytes.fromhex(terms["attestorKey"]), bytes.fromhex(p["attestorKey"])),
         (int(terms["quoteUntilMs"]).to_bytes(8, "big"), cutoff_ms.to_bytes(8, "big")),
@@ -182,6 +182,22 @@ def check_cancellation(env, table, bundle, denied):
     finally:
         release.set()
         table["/genesis"] = old
+
+
+def check_export_keys(directory, key, private):
+    # Only this disposable test program examines canaries. Failure
+    # diagnostics contain no key bytes or secret-derived hashes.
+    vrf_seed = bytes.fromhex(read_json(key)["cborHex"])[2:34]
+    signing_der = subprocess.check_output(
+        ["openssl", "pkey", "-in", private, "-outform", "DER"]
+    )
+    materials = [vrf_seed, signing_der[-32:], private.read_bytes()]
+    for artifact in directory.iterdir():
+        wire = artifact.read_bytes()
+        require(
+            all(m not in wire and m.hex().encode() not in wire for m in materials),
+            "secret material in public export",
+        )
 
 
 def exercise(root, out, reader):
@@ -270,19 +286,7 @@ def exercise(root, out, reader):
                 _, inspect_s = invoke(env, "inspect", bundle, cert)
                 invoke(env, "export", bundle, out / name, cert)
                 invoke(env, "import", out / name)
-                # Only this disposable test program examines canaries. Failure
-                # diagnostics contain no key bytes or secret-derived hashes.
-                vrf_seed = bytes.fromhex(read_json(key)["cborHex"])[2:34]
-                signing_der = subprocess.check_output(
-                    ["openssl", "pkey", "-in", private, "-outform", "DER"]
-                )
-                materials = [vrf_seed, signing_der[-32:], private.read_bytes()]
-                for artifact in (out / name).iterdir():
-                    wire = artifact.read_bytes()
-                    require(
-                        all(m not in wire and m.hex().encode() not in wire for m in materials),
-                        "secret material in public export",
-                    )
+                check_export_keys(out / name, key, private)
                 metrics[name] = {
                     "bytes": bundle.stat().st_size,
                     "certificateBytes": cert.stat().st_size,

@@ -1,0 +1,195 @@
+{
+  "anchorObservedAtMs": 1797036086842,
+  "arch": "x86_64",
+  "cases": {
+    "large": {
+      "acceptance": {
+        "acceptanceTx": "cdca1370be6f794c8ec7c1f1fcd83b0b5400153941684f76f6590c53f229c633",
+        "activeDatumCbor": "d87a9fd8799f581cd1fea77cd284bdfced87eb1251f4554c790d11fd41bc300eb3e9e1285820328e527f6ccf8ef232991685398ee16ee3a44afc83dd958caa8a22b49344504dd8799fd8799f581c0de6807c78860e5540bfb60f9d778b3ce2a44e39956e469301ab9c58ffd8799fd8799fd8799f581c25bf049b54e5322e3e5274b2ad1fc0bc6ccc25b9f688b12edc33cd8fffffffffd8799fd8799f581cc7140106c26b7d8e07db11526b5f89e2fcac9508962cac616a2dd608ffd87a80ffd8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff581c9b87a0a43ff79a3fc1822dcb4059845caf962f6483ccaa9aed367772031b000001a267b22d605820e93aef0961013a52bb9f1be8789302af8a5f7c051f0db772545414db4e3ef6dbffff",
+        "activeDatumSha256": "8efa859c93eb92a813b908fdfebbda5f6c5aaeeeb845d6481cae820d6c3e281e",
+        "activeOutputIndex": 0,
+        "beneficiaryCbor": "d8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff",
+        "block": {
+          "hash": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+          "height": 2,
+          "parent": "626160c4ba16e59bd3d34cc775bab692beb83b19a2c35f9a05a2bdf980c46c3d",
+          "slot": 61
+        },
+        "certificateSha256": "e2ecd8ef7d70a8cf6a80a17faa92f6fb4fb48262e254953f1d68e336e686a05d",
+        "confirmation": {
+          "anchor": {
+            "hash": "7ec3afcb463adbb3227a6b367b82da58ec5ab584a98656d387858edd336c4987",
+            "height": 5518523,
+            "parent": "f26ae9f4439b5d558e04bdb72ff7965094103da978972a1006cf1978180c2542",
+            "slot": 141352865
+          },
+          "candidateFreezeMs": 1797036180000,
+          "claimFromMs": 1797036252000,
+          "claimUntilMs": 1797037152000,
+          "depth": 6,
+          "depthBlock": {
+            "hash": "1afb9bf232055e06f84d40c979494b90cb43ee7638223837b76d6a58d1cf95f8",
+            "height": 5518529,
+            "parent": "d74f9dedc360a842ac4f94a27f4ac0337364fd15b8bd8eea2365c371f9e86296",
+            "slot": 141352911
+          },
+          "depthCheckedAtMs": 1797036270791,
+          "entropyTargetSlot": 141352861,
+          "epochEndMs": 1797036252000,
+          "nativeInclusionMs": 1797036087900,
+          "purchaseCutoffMs": 1797036060000,
+          "tip": {
+            "hash": "8f800caedb3dd23b2496933a559787e29fe5dff431e219f65fc410dc106d09b8",
+            "height": 5518533,
+            "parent": "a92fc9856e2453104aac71d2e7982a32187101a7f88e52912d92bb31ca79f63c",
+            "slot": 141353048
+          }
+        },
+        "deploymentId": "328e527f6ccf8ef232991685398ee16ee3a44afc83dd958caa8a22b49344504d",
+        "entropyByronGenesis": "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937",
+        "entropyChain": "preprod",
+        "entropyShelleyGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+        "issuedAtMs": 1797036273072,
+        "observedAtMs": 1797036015586,
+        "observedEra": {
+          "endSlot": 600,
+          "nodePoint": {
+            "hash": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+            "height": 2,
+            "parent": "626160c4ba16e59bd3d34cc775bab692beb83b19a2c35f9a05a2bdf980c46c3d",
+            "slot": 61
+          },
+          "slotLengthMs": 1000,
+          "startSlot": 0,
+          "systemStartMs": 1797035952000
+        },
+        "payoutLovelace": "20000000",
+        "policyId": "d1fea77cd284bdfced87eb1251f4554c790d11fd41bc300eb3e9e128",
+        "profile": 1,
+        "quoteUntilMs": 1797036060000,
+        "seed": {
+          "outputIndex": 1,
+          "txId": "33a1a269d802055429ddafbb05c04eb62b1d87b3ae6e84963a584263fffcc2b2"
+        },
+        "settlementCheckpointHash": "626160c4ba16e59bd3d34cc775bab692beb83b19a2c35f9a05a2bdf980c46c3d",
+        "settlementGenesis": "2b42a7ed339526f80793db64ff8a3948d85cb41308a2fb20a4ae83ec6998b292",
+        "stateAddress": "addr_test1wrglafmu62ztml8dsl43y50524x8jrg3l4qmcvqwk057z2ql9m4hu",
+        "templateHash": "9584527ff6cbb471662a07090bfd2c7c0425ec808f5f9f68db854fe2",
+        "validitySlots": [
+          61,
+          108
+        ],
+        "verifierVersion": 2
+      },
+      "attestSeconds": 18.835062,
+      "bundleBytes": 52840,
+      "certificateBytes": 988,
+      "checked": 600,
+      "eligible": 127,
+      "freezeSeconds": 10.315109,
+      "generateSeconds": 0.110572,
+      "repeatAttestSeconds": 17.321207,
+      "verifySeconds": 0.100318
+    },
+    "small": {
+      "acceptance": {
+        "acceptanceTx": "2237eab8a0fd0a4e70757d3807420a75879cd70339c0a99c59084372c4fa6c17",
+        "activeDatumCbor": "d87a9fd8799f581cdd99fa87eea7541a5236649606049be41c52cf579ebb12d62df98c0b5820328e527f6ccf8ef232991685398ee16ee3a44afc83dd958caa8a22b49344504dd8799fd8799f581c0de6807c78860e5540bfb60f9d778b3ce2a44e39956e469301ab9c58ffd8799fd8799fd8799f581c25bf049b54e5322e3e5274b2ad1fc0bc6ccc25b9f688b12edc33cd8fffffffffd8799fd8799f581cc7140106c26b7d8e07db11526b5f89e2fcac9508962cac616a2dd608ffd87a80ffd8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff581c3262e6c70ba7bdd716723bf88d1895c7b3204df34d4ec7abb3eed34b031b000001a267b22d605820e93aef0961013a52bb9f1be8789302af8a5f7c051f0db772545414db4e3ef6dbffff",
+        "activeDatumSha256": "02ba385f56654cdd99be40db238342dfe359a3e5b0b70d2ad7a931a06d27810a",
+        "activeOutputIndex": 0,
+        "beneficiaryCbor": "d8799fd8799f581ca4238587aa80d2daf6dc84494ad013d97784c2f675bfbd5da56abca0ffd8799fd8799fd87a9f581cfb092943fb4efab0a95f74e9bad5164faf79c026dc7e5419fe1ffce9ffffffff",
+        "block": {
+          "hash": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+          "height": 2,
+          "parent": "626160c4ba16e59bd3d34cc775bab692beb83b19a2c35f9a05a2bdf980c46c3d",
+          "slot": 61
+        },
+        "certificateSha256": "d460b0ea6942e772a9a054c7ed8f19aaedc0414373483698739fd2ee72815884",
+        "confirmation": {
+          "anchor": {
+            "hash": "7ec3afcb463adbb3227a6b367b82da58ec5ab584a98656d387858edd336c4987",
+            "height": 5518523,
+            "parent": "f26ae9f4439b5d558e04bdb72ff7965094103da978972a1006cf1978180c2542",
+            "slot": 141352865
+          },
+          "candidateFreezeMs": 1797036180000,
+          "claimFromMs": 1797036252000,
+          "claimUntilMs": 1797037152000,
+          "depth": 6,
+          "depthBlock": {
+            "hash": "1afb9bf232055e06f84d40c979494b90cb43ee7638223837b76d6a58d1cf95f8",
+            "height": 5518529,
+            "parent": "d74f9dedc360a842ac4f94a27f4ac0337364fd15b8bd8eea2365c371f9e86296",
+            "slot": 141352911
+          },
+          "depthCheckedAtMs": 1797036353307,
+          "entropyTargetSlot": 141352861,
+          "epochEndMs": 1797036252000,
+          "nativeInclusionMs": 1797036087900,
+          "purchaseCutoffMs": 1797036060000,
+          "tip": {
+            "hash": "073cef8d7925d0ebc25206b0beea98e6e6eea0521167ae84ae382638e805c92b",
+            "height": 5518535,
+            "parent": "2045e1c7a3406f410828ba9ed3dc718b2a3aa5e36aca805d3edbe7fd88d9e074",
+            "slot": 141353136
+          }
+        },
+        "deploymentId": "328e527f6ccf8ef232991685398ee16ee3a44afc83dd958caa8a22b49344504d",
+        "entropyByronGenesis": "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937",
+        "entropyChain": "preprod",
+        "entropyShelleyGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+        "issuedAtMs": 1797036355553,
+        "observedAtMs": 1797036015804,
+        "observedEra": {
+          "endSlot": 600,
+          "nodePoint": {
+            "hash": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+            "height": 2,
+            "parent": "626160c4ba16e59bd3d34cc775bab692beb83b19a2c35f9a05a2bdf980c46c3d",
+            "slot": 61
+          },
+          "slotLengthMs": 1000,
+          "startSlot": 0,
+          "systemStartMs": 1797035952000
+        },
+        "payoutLovelace": "20000000",
+        "policyId": "dd99fa87eea7541a5236649606049be41c52cf579ebb12d62df98c0b",
+        "profile": 1,
+        "quoteUntilMs": 1797036060000,
+        "seed": {
+          "outputIndex": 2,
+          "txId": "937ac92f24af9d853e058bdbe1500eec7723bcaf979808bb2929e2ad75dde579"
+        },
+        "settlementCheckpointHash": "626160c4ba16e59bd3d34cc775bab692beb83b19a2c35f9a05a2bdf980c46c3d",
+        "settlementGenesis": "2b42a7ed339526f80793db64ff8a3948d85cb41308a2fb20a4ae83ec6998b292",
+        "stateAddress": "addr_test1wrwen758a6n4gxjjxejfvpsyn0jpc5k0270tkykk9hucczccftx7m",
+        "templateHash": "9584527ff6cbb471662a07090bfd2c7c0425ec808f5f9f68db854fe2",
+        "validitySlots": [
+          61,
+          108
+        ],
+        "verifierVersion": 2
+      },
+      "attestSeconds": 18.589562,
+      "bundleBytes": 52840,
+      "certificateBytes": 988,
+      "checked": 600,
+      "eligible": 1,
+      "freezeSeconds": 9.99617,
+      "generateSeconds": 0.110284,
+      "repeatAttestSeconds": 18.225095,
+      "verifySeconds": 0.100905
+    }
+  },
+  "cutoffMs": 1797036060000,
+  "entropySource": "public Koios preprod",
+  "epoch": 3,
+  "go": "go version go1.27.4 linux/amd64",
+  "historicalNativeReplay": false,
+  "inclusionSlot": 759,
+  "inclusionTx": "61fe09fe63857dea318026693068e302cc0089d3be54e6c9e7374eaff8b02cf7",
+  "openssl": "OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)",
+  "python": "3.12.3",
+  "scope": "Real native proofs, Haskell comparison and Ed25519. Simulated settlement and purchase.",
+  "settlement": "simulated Yaci"
+}

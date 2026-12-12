@@ -196,6 +196,7 @@ A reused fact proves the common event. Evidence that each local purchase was
 observed prospectively resides in its own audit record. The Yaci controller
 can manipulate its clock or forks, and the attestor can withhold or lie.
 [Chain authentication](../docs/evidence.md#prospective-chain-authentication) ·
+[V2 observer and certificate commands](../docs/evidence.md#v2-purchase-generation-and-issuance) ·
 [Executable evidence clocks](../evidence/profile_v2.py)
 
 ## V1 issued terms

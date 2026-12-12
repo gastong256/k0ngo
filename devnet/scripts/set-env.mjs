@@ -19,17 +19,18 @@ const envPath = resolve(projectRoot, ".env");
 const clear = process.argv.includes("--clear");
 
 // Standard local Yaci DevKit endpoints (see ./README.md and the devkit docs).
-// INDEXER_URL / INDEXER_PORT are the contract's connection keys; YACI_ADMIN_URL
+// INDEXER_URL, INDEXER_PORT and OGMIOS_URL are standard connection keys. YACI_ADMIN_URL
 // is an extra key Yaci adds for its faucet/topup admin API.
 const SET = {
   INDEXER_URL: "http://localhost:8080/api/v1/",
   INDEXER_PORT: "8080",
+  OGMIOS_URL: "ws://localhost:1337",
   YACI_ADMIN_URL: "http://localhost:10000",
 };
 
 // On clear: blank the contract keys; drop the Yaci-specific admin key entirely.
 const updates = clear
-  ? { INDEXER_URL: "", INDEXER_PORT: "" }
+  ? { INDEXER_URL: "", INDEXER_PORT: "", OGMIOS_URL: "" }
   : SET;
 const removeKeys = clear ? new Set(["YACI_ADMIN_URL"]) : new Set();
 
