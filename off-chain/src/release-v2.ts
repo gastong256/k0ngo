@@ -31,6 +31,7 @@ function decimal(text: string) {
 export async function checkManifestV2(file: ManifestV2, pins: ReleasePinsV2) {
   file = structuredClone(file);
   pins = { ...pins };
+  exactFields(pins, ["profile", "deploymentId", "templateHash", "attestorKey"]);
   exactFields(file, ["deployment", "deploymentId", "settlement", "settings"]);
   exactFields(file.settings, ["seedUtxo", "authKeyHash", "applyDelay"]);
   exactFields(file.settings.seedUtxo, ["txHash", "outputIndex"]);

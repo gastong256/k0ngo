@@ -8,27 +8,25 @@ import { join, resolve } from "node:path";
 import { config } from "dotenv";
 import {
   MeshWallet, TxBuilder, YaciProvider, guard, mint, output, referenceInput, serializeData, spend,
-  toMeshUtxo, toUtxo, validity, type BuiltTx, type TxPart, type UTxO,
+  toUtxo, validity, type BuiltTx, type TxPart, type UTxO,
 } from "@meshsdk/core";
 import { applyParts, launchParts, proposalTiming, proposeParts, type SettingsDatum } from "@contracts-library/meshjs";
 import { describe, expect, it, vi } from "vitest";
 import {
-  PolicyTransactions, confirmOutputs, deploymentId, derivePolicy, eventMessage, hasBundledBlueprint,
-  makePolicy, mintRedeemer, parseCertificate, payeeOf, pilotQuote, policyDatum, policyTemplate, policyWindows,
-  preprodShelleyGenesis, readLovelaceBalance, readSettlement, receiptData, riskSettingsData, settingsRefFor, settingsScriptFor,
-  spendRedeemer, stateTokenName, taggedPayment, verifyRelease, type Certificate, type DeploymentV1, type Policy,
-  type RegistrationReader, type Prepared, type Release,
+  PolicyTransactions, confirmOutputs, deploymentIdV2, derivePolicyV2, eventMessageV2, hasBundledBlueprint,
+  mintRedeemer, parseCertificateV2, payeeOf, pilotQuote, policyDatumV2, policyTemplateV2, policyWindowsV2,
+  observeSettlementV2, readLovelaceBalance, readSettlement, receiptDataV2, riskSettingsData, settingsRefFor, settingsScriptFor,
+  spendRedeemerV2, stateTokenName, taggedPayment, type CertificateV2, type DeploymentV2, type ManifestV2, type Policy,
+  type RegistrationReader, type Prepared, type ReleasePinsV2,
 } from "../src/index.js";
 
+import { nodeSettlementSources } from "../src/settlement-files.js";
 import { nodeRegistration } from "../src/underwriting.js";
 
 config({ path: "../.env", override: false });
 const endpoint = process.env.INDEXER_URL?.trim();
 const admin = process.env.YACI_ADMIN_URL?.trim();
 const strict = !!process.env.CARDANO_INIT_REQUIRE_DEVNET;
-// Time budget is selected before genesis and applies to this entire run.
-const expiryWait = Number(process.env.K0NGO_EXPIRY_WAIT_SECONDS ?? "0");
-if (!Number.isSafeInteger(expiryWait) || expiryWait < 0 || expiryWait > 176400) throw new Error("Expiry wait must be 0..176400 seconds");
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const random = (size: number) => Buffer.from(crypto.getRandomValues(new Uint8Array(size))).toString("hex");
 const encode = (v: unknown) => JSON.stringify(v, (_, x) => typeof x === "bigint" ? x.toString() : x, 2);
@@ -74,14 +72,15 @@ async function roles(recordDir: string) {
   }
   const n = new YaciProvider(endpoint, admin);
   const settlement = { name: "yaci" as const, blockOneHash: (await n.get("blocks/1")).hash };
-  const { network } = await readSettlement(n, settlement);
+  const sources = nodeSettlementSources("yaci");
+  const { network, observed } = await observeSettlementV2(n, settlement, sources);
   const lender = await role(n, true), buyer = await role(n, true), beneficiary = await role(n, false), operator = await role(n, true);
   expect(new Set([lender.address, buyer.address, beneficiary.address, operator.address]).size).toBe(4);
-  return { n, recordDir, settlement, builder: new TxBuilder({ network, provider: n }), lender, buyer, beneficiary, operator };
+  return { n, recordDir, settlement, sources, observed, builder: new TxBuilder({ network, provider: n }), lender, buyer, beneficiary, operator };
 }
 type Roles = Awaited<ReturnType<typeof roles>>;
 type Role = Roles["buyer"];
-type Covered = Pick<DeploymentV1, "systemStartMs" | "checkpointSlot" | "checkpointHash" | "coveredReset">;
+type Covered = Pick<DeploymentV2, "systemStartMs" | "checkpointSlot" | "checkpointHash" | "coveredReset">;
 const seedOf = (u: UTxO) => ({ txHash: u.input.txHash, outputIndex: u.input.outputIndex });
 async function seed(n: YaciProvider, r: Role) {
   const candidates = (await live(n, r.address)).filter(u => u.output.amount.length === 1 && !u.output.plutusData &&
@@ -100,11 +99,17 @@ async function configure(r: Roles, covered: Covered, key: string, registration: 
   const u = await seed(r.n, r.operator);
   const settings = { seedUtxo: seedOf(u), authKeyHash: r.operator.payee.paymentKey, applyDelay: 0 };
   const ref = settingsRefFor(settings, 0);
-  const deployment = { ...covered, version: 1, settlementGenesis: preprodShelleyGenesis,
-    settingsPolicy: ref.policyId, feeAddress: r.operator.payee };
-  const release: Release = { deployment, deploymentId: await deploymentId(deployment), templateHash: policyTemplate().hash,
-    settlement: r.settlement, settings };
-  await verifyRelease(release);
+  const templateHash = policyTemplateV2().hash;
+  const deployment: DeploymentV2 = { ...covered, version: 2, profile: 1, templateHash, attestorKey: key,
+    settlementGenesis: r.observed.shelleyGenesis, settlementOriginMs: r.observed.systemStartMs,
+    settlementCheckpointHash: r.settlement.blockOneHash, settingsPolicy: ref.policyId, feeAddress: r.operator.payee };
+  const domain = await deploymentIdV2(deployment);
+  // The disposable release operator selects and installs these four pins before opening any offer.
+  const pins: ReleasePinsV2 = { profile: 1, templateHash, attestorKey: key, deploymentId: domain };
+  const release: ManifestV2 = { deployment: JSON.parse(encode(deployment)), deploymentId: domain, settlement: r.settlement, settings };
+  const client = await PolicyTransactions.forV2(r.n, release, pins, r.sources, registration);
+  save(join(r.recordDir, "release-pins.json"), pins);
+  save(join(r.recordDir, "release.json"), release);
   const script = settingsScriptFor(settings);
   const current = riskSettingsData(false, release.deploymentId, key);
   const datum: SettingsDatum = { current, next: null, nextApply: null };
@@ -125,9 +130,10 @@ async function configure(r: Roles, covered: Covered, key: string, registration: 
     const confirmed = outputs.find(u => u.output.address === ref.address)!;
     expect(confirmed.output.plutusData).toBe(serializeData({ alternative: 0, fields: [next,
       { alternative: 1, fields: [] }, { alternative: 1, fields: [] }] }));
-    note("Confirmed paused v1 Settings", confirmed.input);
+    save(join(r.recordDir, "pause.json"), { tx: confirmed.input.txHash, slot: (await r.n.get("txs/" + confirmed.input.txHash)).slot, settings: ref });
+    note("Confirmed paused v2 Settings", confirmed.input);
   };
-  return { release, client: new PolicyTransactions(r.n, release, registration), ref, find, pause };
+  return { release, deployment, pins, client, ref, find, pause };
 }
 type Setup = Awaited<ReturnType<typeof configure>>;
 
@@ -144,17 +150,17 @@ async function confirmed(r: Roles, prepared: Prepared, who: Role, label: string)
   return res;
 }
 async function offer(r: Roles, s: Setup, pool: string, epoch: bigint, key: string) {
-  const { release, client } = s;
-  const p = makePolicy(release, seedOf(await seed(r.n, r.lender)), { provider: r.lender.payee, buyer: r.buyer.payee,
-    beneficiary: r.beneficiary.payee, epoch, pool, attestorKey: key, quoteUntilMs: policyWindows(release.deployment, epoch).cutoff });
+  const { deployment, client } = s;
+  const p = client.makePolicy(seedOf(await seed(r.n, r.lender)), { provider: r.lender.payee, buyer: r.buyer.payee,
+    beneficiary: r.beneficiary.payee, epoch, pool, attestorKey: key, quoteUntilMs: policyWindowsV2(deployment, epoch).cutoff });
   const before = await ada(r.n, r.lender.address);
   const tx = await client.buildOffer(r.lender.address, p);
   await confirmed(r, tx, r.lender, "Funded offer");
   expect(await ada(r.n, r.lender.address)).toBe(before - pilotQuote.reserve - tx.body.fee);
   return p;
 }
-function receipt(outputs: UTxO[], p: Policy, kind: Parameters<typeof receiptData>[1], address: string, principal: bigint) {
-  const matches = outputs.filter(u => u.output.plutusData === serializeData(receiptData(p.terms.policyId, kind, 0n)));
+function receipt(outputs: UTxO[], p: Policy, kind: Parameters<typeof receiptDataV2>[1], address: string, principal: bigint) {
+  const matches = outputs.filter(u => u.output.plutusData === serializeData(receiptDataV2(p.terms.policyId, kind, 0n)));
   expect(matches.length).toBe(1);
   expect(matches[0]?.output.address).toBe(address);
   expect(matches[0]!.output.amount.map(({ unit, quantity }) => ({ unit, quantity })))
@@ -169,8 +175,8 @@ async function accept(r: Roles, s: Setup, p: Policy) {
   expect(after).toEqual([before[0] - pilotQuote.premium - tx.body.fee, before[1] + 3_000_000n, before[2] + 2_000_000n]);
   receipt(outputs, p, "ProviderPremium", r.lender.address, 3_000_000n);
   receipt(outputs, p, "ServiceFee", r.operator.address, 2_000_000n);
-  const id = derivePolicy(s.release.deployment, p.seed, s.release.templateHash);
-  const active = outputs.filter(u => u.output.address === id.address && u.output.plutusData === serializeData(policyDatum("Active", p.terms)));
+  const id = derivePolicyV2(s.deployment, p.seed, s.pins.templateHash);
+  const active = outputs.filter(u => u.output.address === id.address && u.output.plutusData === serializeData(policyDatumV2("Active", p.terms)));
   expect(active.length).toBe(1);
   expect(toUtxo(active[0]!).value).toEqual({ lovelace: pilotQuote.reserve, [id.unit]: 1n });
   const acceptedMs = r.builder.timeAt(Number(info.slot));
@@ -219,7 +225,13 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
       path === "blocks/1" ? { ...await get(path), hash: "ab".repeat(32) } : get(path));
     try { await expect(compete.sign(r.buyer.wallet)).rejects.toThrow(/checkpoint mismatch/); }
     finally { drift.mockRestore(); }
+    await expect(compete.sign(r.operator.wallet)).rejects.toThrow(/Signing wallet/);
+    const detachedHash = compete.body.txHash;
+    compete.body.tx = "";
+    compete.body.outputs.length = 0;
     await compete.sign(r.buyer.wallet);
+    expect(compete.body.txHash).toBe(detachedHash);
+    console.log("Signer rejected changed checkpoint and wrong funding wallet; inspection copy detached");
     const cancel = await s.client.buildCancel(r.lender.address, cancelled);
     const before = await ada(r.n, r.lender.address);
     const returned = await confirmed(r, cancel, r.lender, "Cancelled unaccepted offer");
@@ -230,7 +242,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     console.log("Ledger rejected signed competing acceptance after cancellation", compete.body.txHash);
 
     const a = await offer(r, s, pool, epoch, key), b = await offer(r, s, pool, epoch, key);
-    const identity = (p: Policy) => derivePolicy(s.release.deployment, p.seed, s.release.templateHash);
+    const identity = (p: Policy) => derivePolicyV2(s.deployment, p.seed, s.pins.templateHash);
     const ids = [identity(a), identity(b)];
     const refTx = await r.builder.build(output({ address: r.beneficiary.address, value: { lovelace: 50_000_000n },
       scriptRef: ids[0].script }), { payer: r.operator.address });
@@ -245,11 +257,11 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     for (const [i, p] of [a, b].entries()) {
       const id = ids[i];
       pair.push(spend.plutus({ utxo: (await live(r.n, id.address))[0]!, script: i === 0 ? { reference: scriptRef } : id.script,
-        redeemer: { data: spendRedeemer({ kind: "Accept" }) } }),
+        redeemer: { data: spendRedeemerV2({ kind: "Accept" }) } }),
         output({ address: id.address, value: { lovelace: pilotQuote.reserve, [id.unit]: 1n },
-          datum: { type: "inline", data: policyDatum("Active", p.terms) } }),
-        taggedPayment(id.policyId, "ServiceFee", r.operator.payee, coinsPerUtxoSize));
-      premiums.push(taggedPayment(id.policyId, "ProviderPremium", r.lender.payee, coinsPerUtxoSize));
+          datum: { type: "inline", data: policyDatumV2("Active", p.terms) } }),
+        taggedPayment(id.policyId, "ServiceFee", r.operator.payee, coinsPerUtxoSize, 2));
+      premiums.push(taggedPayment(id.policyId, "ProviderPremium", r.lender.payee, coinsPerUtxoSize, 2));
     }
     const positive = await r.builder.build([...pair, ...premiums], { payer: r.buyer.address });
     expect(positive.redeemers.length).toBe(2);
@@ -258,19 +270,19 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     const { active } = await accept(r, s, a);
     await s.pause();
     await expect(s.client.buildAccept(r.buyer.address, b)).rejects.toThrow(/Settings do not permit/);
-    const w = policyWindows(s.release.deployment, epoch);
+    const w = policyWindowsV2(s.deployment, epoch);
     await until(async () => (await readSettlement(r.n, r.settlement)).ms, t => t >= w.claimFrom, 330000);
-    const event = { version: 1, deploymentId: s.release.deploymentId, settlementGenesis: preprodShelleyGenesis,
+    const event = { version: 2 as const, profile: 1 as const, deploymentId: s.release.deploymentId, settlementGenesis: s.deployment.settlementGenesis,
       coveredReset: s.release.deployment.coveredReset, epoch, pool, firstSlot: epoch * 600n, endExclusive: (epoch + 1n) * 600n,
       vrfKeyHash: random(32), contextDigest: random(32), evidenceDigest: random(32), anchorHash: random(32),
-      attestorKey: key, verifierVersion: 1, result: 0 as const };
-    const signature = Buffer.from(await crypto.subtle.sign("Ed25519", keys.privateKey, eventMessage(event))).toString("hex");
+      attestorKey: key, verifierVersion: 2 as const, result: 0 as const };
+    const signature = Buffer.from(await crypto.subtle.sign("Ed25519", keys.privateKey, eventMessageV2(event))).toString("hex");
     const cert = { event, signature };
     const id = ids[0];
-    const evalClaim = async (c: Certificate, address: string, amount: bigint) => r.builder.build([
-      spend.plutus({ utxo: active, script: id.script, redeemer: { data: spendRedeemer({ kind: "Claim", ...c }) } }),
+    const evalClaim = async (c: CertificateV2, address: string, amount: bigint) => r.builder.build([
+      spend.plutus({ utxo: active, script: id.script, redeemer: { data: spendRedeemerV2({ kind: "Claim", ...c }) } }),
       mint.plutus({ script: id.script, assets: { [stateTokenName]: -1n }, redeemer: { data: mintRedeemer("Burn") } }),
-      output({ address, value: { lovelace: amount }, datum: { type: "inline", data: receiptData(id.policyId, "Payout", 0n) } }),
+      output({ address, value: { lovelace: amount }, datum: { type: "inline", data: receiptDataV2(id.policyId, "Payout", 0n) } }),
       validity({ from: w.claimFrom, until: w.claimFrom + 120000n }),
     ], { payer: r.buyer.address });
     const amount = pilotQuote.reserve, target = r.beneficiary.address;
@@ -279,7 +291,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     await rejectedByPlutus(evalClaim(cert, r.buyer.address, amount), "redirected beneficiary");
     await rejectedByPlutus(evalClaim(cert, target, amount - 1n), "one lovelace missing");
     const positiveEvent = { ...event, result: 1 as const };
-    const positiveSignature = Buffer.from(await crypto.subtle.sign("Ed25519", keys.privateKey, eventMessage(positiveEvent))).toString("hex");
+    const positiveSignature = Buffer.from(await crypto.subtle.sign("Ed25519", keys.privateKey, eventMessageV2(positiveEvent))).toString("hex");
     await rejectedByPlutus(evalClaim({ event: positiveEvent, signature: positiveSignature }, target, amount), "validly signed positive event");
     const duplicate = await s.client.buildClaim(r.operator.address, a, cert);
     await duplicate.sign(r.operator.wallet);
@@ -304,6 +316,8 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     console.log("Public prospective record", dir);
     const privateDir = mkdtempSync(join(tmpdir(), "k0ngo-quote-"));
     const connectionFile = join(privateDir, "node.json");
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    writeFileSync(join(privateDir, "challenge"), challenge, { flag: "wx", mode: 0o600 });
     const child = spawn("python3", ["-B", "../evidence/yaci_scenario.py", dir, connectionFile], { stdio: ["ignore", "inherit", "inherit"] });
     const exited = once(child, "exit");
     const readWhenReady = async (name: string, ms: number) => {
@@ -317,9 +331,12 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
     try {
       const c = await readWhenReady("covered.json", 45000);
       const reader = json(connectionFile);
+      const publicKey = await crypto.subtle.importKey("raw", Buffer.from(c.attestorKey, "hex"), "Ed25519", false, ["verify"]);
+      expect(await crypto.subtle.verify("Ed25519", publicKey, Buffer.from(reader.possession, "hex"),
+        Buffer.concat([Buffer.from("K0NGO/TEST-RELEASE/2"), challenge, Buffer.from(c.coveredReset, "hex")]))).toBe(true);
       const s = await configure(r, { systemStartMs: BigInt(c.systemStartMs), checkpointSlot: BigInt(c.checkpointSlot),
         checkpointHash: c.checkpointHash, coveredReset: c.coveredReset }, c.attestorKey, nodeRegistration(reader.node, reader.boot));
-      save(join(dir, "release.json"), s.release);
+      writeFileSync(join(dir, "shelley-genesis.json"), readFileSync(process.env.K0NGO_YACI_GENESIS!), { flag: "wx", mode: 0o600 });
       const policies: Record<string, Policy> = {};
       const purchases: Record<string, unknown> = {};
       for (const name of ["small", "large"]) {
@@ -329,7 +346,7 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
         save(policyFile, { seed: p.seed, quote });
         if (name === "small") {
           const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "src/policy-cli.ts", "accept",
-            "--network", "yaci", "--release", join(dir, "release.json"), "--policy", policyFile,
+            "--network", "yaci", "--release", join(dir, "release.json"), "--pins", join(dir, "release-pins.json"), "--policy", policyFile,
             "--payer", r.buyer.address, "--out", join(dir, "unsigned-accept.cbor")], { timeout: 20000 });
           const preview = JSON.parse(stdout);
           expect(preview.policyId).toBe(policyId);
@@ -339,61 +356,73 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
         }
         const a = await accept(r, s, p);
         policies[name] = p;
-        purchases[name] = { policy: { version: 1, deployment: s.release.deployment, deploymentId: s.release.deploymentId,
-          templateHash: s.release.templateHash, pool: p.terms.pool, epoch: p.terms.epoch, attestorKey: c.attestorKey },
-          locator: { acceptanceTx: a.info.hash, seed: { txId: p.seed.txHash, outputIndex: p.seed.outputIndex } },
-          block: a.info.block, slot: a.info.slot, acceptedMs: a.acceptedMs, cutoffMs: p.terms.quoteUntilMs,
-          validitySlots: [a.info.invalidBefore, a.info.invalidAfter], activeOutput: a.active };
+        const scope = join(privateDir, name);
+        mkdirSync(scope, { mode: 0o700 });
+        save(join(scope, "release-pins.json"), s.pins);
+        save(join(scope, "policy.json"), { version: 2, deployment: s.release.deployment, deploymentId: domain,
+          templateHash: s.pins.templateHash, pool: p.terms.pool, epoch: p.terms.epoch, attestorKey: c.attestorKey });
+        save(join(scope, "history.json"), { preprodApi: "koios", preprodUrl: "https://preprod.koios.rest/api/v1",
+          preprodConfig: resolve(process.env.K0NGO_PREPROD_CONFIG!), yaciGenesis: resolve(process.env.K0NGO_YACI_GENESIS!) });
+        save(join(scope, "acceptance.json"), { acceptanceTx: a.info.hash, seed: { txId: p.seed.txHash, outputIndex: p.seed.outputIndex } });
+        const env = { ...process.env, K0NGO_AUTHORITY: scope };
+        delete (env as NodeJS.ProcessEnv).K0NGO_ATTESTOR_KEY;
+        // Observe now, while the Active is unspent and the common purchase window is still open.
+        const observation = await promisify(execFile)("python3", ["-B", "../evidence/pipeline.py", "observe"],
+          { env, timeout: 35000 }).catch(err => { throw new Error("Purchase observation failed: " + String(err.stdout).slice(0, 1024)); });
+        const seen = JSON.parse(observation.stdout);
+        expect(seen.acceptanceTx).toBe(a.info.hash);
+        expect(BigInt(seen.observedAtMs)).toBeLessThan(p.terms.quoteUntilMs);
+        purchases[name] = { policyId, acceptanceTx: a.info.hash, block: a.info.block, slot: a.info.slot, seed: p.seed,
+          acceptedMs: a.acceptedMs, observedAtMs: seen.observedAtMs, cutoffMs: p.terms.quoteUntilMs,
+          validitySlots: [a.info.invalidBefore, a.info.invalidAfter], activeOutputIndex: a.active.input.outputIndex };
+        note("Observer saw funded Active before cutoff", purchases[name]);
       }
       save(join(dir, "purchases.json"), purchases);
       await s.pause();
-      const results = await readWhenReady("verifications.json", 440000);
+      const results = await readWhenReady("verifications.json", 780000);
       expect(await exited).toEqual([0, null]);
-      const paid: string[] = [], expired: string[] = [];
+      const paid: string[] = [], expired: string[] = [], positives: Policy[] = [];
       for (const [name, p] of Object.entries(policies)) {
-        const fact = results[name], file = join(dir, name, "certificate.json");
+        const fact = results[name], cert = parseCertificateV2(json(join(dir, name, "certificate.json")));
         expect(fact.checked).toBe(600);
-        if (existsSync(file)) {
-          expect(fact.preprodAcceptanceFound).toBe(true);
-          expect(fact.attestExit).toBe(0);
-        }
-        if (fact.outcome === "VALID_K_ZERO" && existsSync(file)) {
-          await until(async () => (await readSettlement(r.n, r.settlement)).ms,
-            ms => ms >= policyWindows(s.release.deployment, p.terms.epoch).claimFrom, 90000);
-          const cert = parseCertificate(json(file)), before = await ada(r.n, r.beneficiary.address);
-          const tx = await s.client.buildClaim(r.buyer.address, p, cert);
-          const res = await confirmed(r, tx, r.buyer, "Native certified payout");
-          receipt(res.outputs, p, "Payout", r.beneficiary.address, pilotQuote.reserve);
-          expect(await ada(r.n, r.beneficiary.address)).toBe(before + pilotQuote.reserve);
-          await expect(s.client.buildClaim(r.buyer.address, p, cert)).rejects.toThrow(/state UTxO unavailable/);
-          paid.push(res.info.hash);
-        }
+        expect(cert.event.result).toBe(Number(fact.eligible > 0));
         if (fact.outcome === "VALID_K_POSITIVE") {
-          if (existsSync(file)) expect(parseCertificate(json(file)).event.result).toBe(1);
-          const tx = await s.client.buildExpiry(r.buyer.address, p);
-          expect(tx.body.validity?.from).toBe(Number(policyWindows(s.release.deployment, p.terms.epoch).claimUntil));
-          receipt(tx.body.outputs.map(toMeshUtxo), p, "ReserveReturn", r.lender.address, pilotQuote.reserve);
-          const expiry = { hash: tx.body.txHash, validity: tx.body.validity, fee: tx.body.fee,
-            exUnits: tx.body.exUnits, reserveReturn: pilotQuote.reserve };
-          save(join(dir, name + "-unsigned-expiry.json"), expiry);
-          note("Balanced positive-case expiry", expiry);
-          const deadline = Date.now() + expiryWait * 1000;
-          const firstSlot = tx.body.validity!.invalidBefore!;
-          let { slot } = await readSettlement(r.n, r.settlement);
-          while (slot < firstSlot && Date.now() < deadline) {
-            await sleep(Math.min(30000, Math.max(1, deadline - Date.now()), (firstSlot - slot) * 1000));
-            ({ slot } = await readSettlement(r.n, r.settlement));
-          }
-          if (slot < firstSlot) {
-            await expect(tx.sign(r.buyer.wallet)).rejects.toThrow(/outside its settlement window/);
-          } else {
-            const before = await ada(r.n, r.lender.address);
-            const res = await confirmed(r, tx, r.buyer, "Expired positive policy");
-            receipt(res.outputs, p, "ReserveReturn", r.lender.address, pilotQuote.reserve);
-            expect(await ada(r.n, r.lender.address)).toBe(before + pilotQuote.reserve);
-            expired.push(res.info.hash);
-          }
+          expect(cert.event.result).toBe(1);
+          await expect(s.client.buildClaim(r.buyer.address, p, cert)).rejects.toThrow(/does not authorize/);
+          positives.push(p);
+          continue;
         }
+        expect(fact.outcome).toBe("VALID_K_ZERO");
+        const before = await ada(r.n, r.beneficiary.address);
+        const duplicate = await s.client.buildClaim(r.operator.address, p, cert);
+        await duplicate.sign(r.operator.wallet);
+        const tx = await s.client.buildClaim(r.buyer.address, p, cert);
+        const res = await confirmed(r, tx, r.buyer, "Native certified payout");
+        receipt(res.outputs, p, "Payout", r.beneficiary.address, pilotQuote.reserve);
+        expect(await ada(r.n, r.beneficiary.address)).toBe(before + pilotQuote.reserve);
+        await rejectedSpent(r, duplicate);
+        const id = derivePolicyV2(s.deployment, p.seed, s.pins.templateHash);
+        expect((await live(r.n, id.address)).some(u => u.output.amount.some(a => a.unit === id.unit))).toBe(false);
+        paid.push(res.info.hash);
+        save(join(dir, name + "-payout.json"), { tx: res.info, beneficiaryLovelaceBefore: before,
+          beneficiaryLovelaceAfter: await ada(r.n, r.beneficiary.address), rejectedDuplicate: duplicate.body.txHash });
+      }
+      for (const p of positives) {
+        const w = policyWindowsV2(s.deployment, p.terms.epoch);
+        note("Awaiting first lawful positive expiry", { claimUntilMs: w.claimUntil, utc: new Date(Number(w.claimUntil)).toISOString() });
+        while (Date.now() < Number(w.claimUntil)) await sleep(Math.min(20000, Number(w.claimUntil) - Date.now()));
+        await until(async () => (await readSettlement(r.n, r.settlement)).ms, ms => ms >= w.claimUntil, 60000);
+        const before = await ada(r.n, r.lender.address);
+        const tx = await s.client.buildExpiry(r.buyer.address, p);
+        expect(BigInt(tx.body.validity!.from!)).toBeGreaterThanOrEqual(w.claimUntil);
+        const res = await confirmed(r, tx, r.buyer, "Expired positive policy");
+        receipt(res.outputs, p, "ReserveReturn", r.lender.address, pilotQuote.reserve);
+        expect(await ada(r.n, r.lender.address)).toBe(before + pilotQuote.reserve);
+        const id = derivePolicyV2(s.deployment, p.seed, s.pins.templateHash);
+        expect((await live(r.n, id.address)).some(u => u.output.amount.some(a => a.unit === id.unit))).toBe(false);
+        expired.push(res.info.hash);
+        save(join(dir, p.terms.pool + "-expiry.json"), { tx: res.info, providerLovelaceBefore: before,
+          providerLovelaceAfter: await ada(r.n, r.lender.address), claimUntilMs: w.claimUntil });
       }
       save(join(dir, "settlements.json"), { paid, expired });
       expect(paid.length, "Confirmed genuine zero payouts").toBeGreaterThan(0);
@@ -403,5 +432,5 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
       await exited;
       rmSync(privateDir, { recursive: true, force: true });
     }
-  }, 560000 + expiryWait * 1000);
+  }, 1680000);
 });

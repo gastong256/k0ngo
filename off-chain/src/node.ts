@@ -279,3 +279,5 @@ export async function topupOnDevnet(
 }
 
 export { nodeRegistration } from "./underwriting.js";
+
+export { nodeSettlementSources } from "./settlement-files.js";

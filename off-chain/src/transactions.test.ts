@@ -56,3 +56,36 @@ it("pins each Yaci reset and derives slots from the matching Shelley genesis and
   await expect(readSettlement(provider, yaci, { first: 11, end: 13 })).rejects.toThrow(/window/);
   await expect(readSettlement(provider, yaci, { first: 1, end: 10 })).rejects.toThrow(/window/);
 });
+
+it("binds each v2 local transaction to raw genesis bytes, the node point and its full era horizon", async () => {
+  const { readSettlementV2 } = await import("./settlement-v2.js");
+  const raw = readFileSync(new URL("../../evidence/fixture/v2/yaci/simulated-shelley-genesis.json", import.meta.url));
+  const { deployment: d } = JSON.parse(readFileSync(new URL("../../evidence/fixture/v2/yaci/small/policy.json", import.meta.url), "utf8"));
+  const deployment = { ...d, systemStartMs: BigInt(d.systemStartMs), settlementOriginMs: BigInt(d.settlementOriginMs),
+    checkpointSlot: BigInt(d.checkpointSlot) };
+  const domain = { name: "yaci" as const, blockOneHash: d.settlementCheckpointHash };
+  const g = JSON.parse(raw.toString("utf8")), hash = "ab".repeat(32), origin = Date.parse(g.systemStart) / 1000;
+  const tip = { height: 5, slot: 15, hash, time: origin + 15 };
+  const provider = { getGenesisByEra: async () => g, get: async (path: string) => path === "blocks/1"
+    ? { height: 1, slot: 1, hash: domain.blockOneHash, time: origin + 1 } : tip } as unknown as SettlementProvider;
+  const queryOgmios = async (method: string) => {
+    if (method === "queryNetwork/startTime") return g.systemStart;
+    if (method === "queryNetwork/tip") return { id: hash, slot: 15 };
+    return [{ start: { slot: 0, time: { seconds: 0 } }, end: { slot: 30, time: { seconds: 30 } },
+      parameters: { slotLength: { milliseconds: 1000 } } }];
+  };
+  const source = { name: "yaci" as const, readGenesis: async () => raw, queryOgmios };
+  const run = (end: number, s = source) => readSettlementV2(provider, domain, deployment, s, { first: 15, end });
+  expect((await run(30)).slot).toBe(15);
+  await expect(run(31)).rejects.toThrow(/era/);
+  await expect(run(30, { ...source, queryOgmios: async method => method === "queryNetwork/tip"
+    ? { id: "ee".repeat(32), slot: 30 } : queryOgmios(method) })).rejects.toThrow(/outside its settlement window/);
+  const unbounded = { start: { slot: 0, time: { seconds: 0 } }, parameters: { slotLength: { milliseconds: 1000 } } };
+  const eraSource = (era: unknown) => ({ ...source, queryOgmios: async (method: string) =>
+    method === "queryLedgerState/eraSummaries" ? [era] : queryOgmios(method) });
+  expect((await run(31, eraSource(unbounded) as typeof source)).slot).toBe(15);
+  await expect(run(31, eraSource({ ...unbounded, end: null }) as typeof source)).rejects.toThrow(/era/);
+  await expect(run(30, { ...source, readGenesis: async () => Buffer.concat([raw, Buffer.from(" ")]) })).rejects.toThrow(/identity/);
+  await expect(run(30, { ...source, queryOgmios: async method => method === "queryNetwork/tip"
+    ? { id: hash, slot: 14 } : queryOgmios(method) })).rejects.toThrow(/disagree/);
+});

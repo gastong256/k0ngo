@@ -3,7 +3,7 @@ import {
   referenceInput, serializeAddressObj, serializeData, spend, toUtxo, TxBuilder, validity,
   type BuiltTx, type Data, type Signer, type TxPart,
 } from "@meshsdk/core";
-import { derivePolicy, type SeedUtxo } from "./contract.js";
+import { derivePolicy, derivePolicyV2, policyTemplateV2, type SeedUtxo } from "./contract.js";
 import {
   mintRedeemer, pilotQuote, policyDatum, policyWindows, qualifiesZero, receiptData,
   receiptLovelace, riskSettingsData, spendRedeemer, stateTokenName,
@@ -12,10 +12,21 @@ import {
 import { settingsRefFor } from "./settings.js";
 import { readSettlement, verifyRelease, type Release, type SettlementProvider } from "./settlement-network.js";
 
+import {
+  policyDatumV2, policyWindowsV2, qualifiesZeroV2, receiptDataV2, spendRedeemerV2,
+  type DeploymentV2, type EventV2,
+} from "./protocol-v2.js";
+import { checkManifestV2, type ManifestV2, type ReleasePinsV2 } from "./release-v2.js";
+import { readSettlementV2, type SettlementSourcesV2 } from "./settlement-v2.js";
+
 export type Quote = Omit<PolicyTermsV1, "policyId" | "deploymentId">;
 export type Policy = { seed: SeedUtxo; terms: PolicyTermsV1 };
-export type RegistrationReader = (deployment: DeploymentV1, pool: string) => Promise<{ pointSlot: bigint; pointHash: string }>;
+export type RegistrationReader = (deployment: Pick<DeploymentV1, "checkpointSlot" | "checkpointHash" | "coveredReset" | "systemStartMs">, pool: string) => Promise<{ pointSlot: bigint; pointHash: string }>;
 export type Certificate = { event: EventV1; signature: string };
+export type CertificateV2 = { event: EventV2; signature: string };
+function v2Event(event: EventV1): event is EventV2 {
+  return event.version === 2 && "profile" in event;
+}
 type Action = "Issue" | SpendActionV1["kind"];
 type Identity = ReturnType<typeof derivePolicy>;
 
@@ -53,9 +64,9 @@ async function singleton(provider: SettlementProvider, address: string, unit: st
 }
 
 /** Require the entire inline state and the one-shot asset at the independently derived address. */
-async function liveState(provider: SettlementProvider, id: Identity, policy: Policy, state: "Offer" | "Active") {
+async function liveState(provider: SettlementProvider, id: Identity, policy: Policy, state: "Offer" | "Active", datumFor: typeof policyDatum) {
   const { utxo, datum } = await singleton(provider, id.address, id.unit);
-  if (toUtxo(utxo).value.lovelace !== pilotQuote.reserve || !sameData(datum, policyDatum(state, policy.terms))) {
+  if (toUtxo(utxo).value.lovelace !== pilotQuote.reserve || !sameData(datum, datumFor(state, policy.terms))) {
     throw new Error("Live policy state differs from the approved terms or reserve");
   }
   return utxo;
@@ -72,20 +83,21 @@ async function permittingSettings(provider: SettlementProvider, release: Release
   return utxo;
 }
 
-export function taggedPayment(id: string, kind: PaymentKind, payee: Payee, coinsPerUtxoSize: number) {
+export function taggedPayment(id: string, kind: PaymentKind, payee: Payee, coinsPerUtxoSize: number, version: 1 | 2 = 1) {
+  const receipt = version === 2 ? receiptDataV2 : receiptData;
   let topUp = 0n;
   for (;;) {
     const amount = receiptLovelace(kind, topUp);
     const part = output({ address: addressOf(payee), value: { lovelace: amount },
-      datum: { type: "inline", data: receiptData(id, kind, topUp) } });
+      datum: { type: "inline", data: receipt(id, kind, topUp) } });
     const minimum = minCoin(part, { coinsPerUtxoSize });
     if (amount >= minimum) return part;
     topUp += minimum - amount;
   }
 }
 
-function windowFor(release: Release, t: PolicyTermsV1, kind: Action, now: bigint) {
-  const w = policyWindows(release.deployment, t.epoch);
+function windowFor(w: { opens: bigint; cutoff: bigint; claimFrom: bigint; claimUntil: bigint },
+    t: PolicyTermsV1, kind: Action, now: bigint) {
   if (t.quoteUntilMs % 1000n !== 0n || t.quoteUntilMs <= w.opens || t.quoteUntilMs > w.cutoff) {
     throw new Error("Invalid quote deadline");
   }
@@ -99,8 +111,11 @@ function windowFor(release: Release, t: PolicyTermsV1, kind: Action, now: bigint
   } else if (kind === "Expire" && now < w.claimUntil) {
     // An unsigned expiry may be prepared at the first lawful slot. Signing and
     // submission independently require a live tip inside this same interval.
-    return { from: w.claimUntil, until: w.claimUntil + 120000n };
+    now = w.claimUntil;
+    end = now + 120000n;
   }
+  const maxTime = ((1n << 63n) - 1n) / 1000n * 1000n;
+  if (end > maxTime) end = maxTime;
   if (now >= end) throw new Error("Transaction window has ended");
   return { from: now, until: end };
 }
@@ -111,8 +126,38 @@ export type PolicySigner = Signer & { getNetworkId(): Promise<number>; getChange
 /** No keys are required. Each build uses live address UTxOs on the same provider used for submission. */
 export class PolicyTransactions {
   private readonly release: Release;
+  private v2?: { deployment: DeploymentV2; sources: SettlementSourcesV2 };
   constructor(readonly provider: SettlementProvider, release: Release, private readonly registration?: RegistrationReader) {
     this.release = structuredClone(release);
+  }
+
+  /** Admit independent operator pins, the central blueprint and the live settlement before funding. */
+  static async forV2(provider: SettlementProvider, manifest: ManifestV2, pins: ReleasePinsV2,
+      sources: SettlementSourcesV2, registration?: RegistrationReader) {
+    manifest = structuredClone(manifest);
+    pins = structuredClone(pins);
+    const deployment = await checkManifestV2(manifest, pins);
+    if (policyTemplateV2().hash !== pins.templateHash) throw new Error("Unexpected v2 template hash");
+    await readSettlementV2(provider, manifest.settlement, deployment, sources);
+    const release = { deployment, deploymentId: pins.deploymentId, templateHash: pins.templateHash,
+      settings: manifest.settings, settlement: manifest.settlement };
+    const client = new PolicyTransactions(provider, release, registration);
+    client.v2 = { deployment, sources };
+    return client;
+  }
+
+  private identity(seed: SeedUtxo) {
+    return this.v2 ? derivePolicyV2(this.v2.deployment, seed, this.release.templateHash)
+      : derivePolicy(this.release.deployment, seed, this.release.templateHash);
+  }
+
+  makePolicy(seed: SeedUtxo, quote: Quote): Policy {
+    return { seed, terms: { ...quote, policyId: this.identity(seed).policyId, deploymentId: this.release.deploymentId } };
+  }
+
+  private clock(range?: { first: number; end: number }, futureBuild = false) {
+    return this.v2 ? readSettlementV2(this.provider, this.release.settlement, this.v2.deployment, this.v2.sources, range, futureBuild)
+      : readSettlement(this.provider, this.release.settlement, range, futureBuild);
   }
 
   private async build(payer: string, policy: Policy, requested: { kind: "Issue" } | SpendActionV1) {
@@ -120,21 +165,23 @@ export class PolicyTransactions {
     const action = structuredClone(requested);
     const provider = this.provider;
     payeeOf(payer);
-    await verifyRelease(this.release);
-    const { deployment, templateHash } = this.release;
+    if (!this.v2) await verifyRelease(this.release);
+    const { deployment } = this.release;
+    const datumFor = this.v2 ? policyDatumV2 : policyDatum;
     const t = p.terms;
-    const id = derivePolicy(deployment, p.seed, templateHash);
+    const id = this.identity(p.seed);
     if (id.policyId !== t.policyId || this.release.deploymentId !== t.deploymentId) {
       throw new Error("Policy locator belongs to a different seed or deployment");
     }
-    const { network, ms } = await readSettlement(provider, this.release.settlement);
+    const { network, ms } = await this.clock();
     const builder = new TxBuilder({ network, provider });
-    const { from, until } = windowFor(this.release, t, action.kind, ms);
+    const windows = this.v2 ? policyWindowsV2(this.v2.deployment, t.epoch) : policyWindows(deployment, t.epoch);
+    const { from, until } = windowFor(windows, t, action.kind, ms);
     const interval = { first: builder.slotAt(from), end: builder.slotAt(until) };
-    await readSettlement(provider, this.release.settlement, interval, action.kind === "Expire");
+    await this.clock(interval, action.kind === "Expire");
     const parts: TxPart[] = [validity({ invalidBefore: interval.first, invalidHereafter: interval.end })];
     const { coinsPerUtxoSize } = await provider.fetchProtocolParameters(Number.NaN);
-    const payment = (kind: PaymentKind, who: Payee) => taggedPayment(id.policyId, kind, who, coinsPerUtxoSize);
+    const payment = (kind: PaymentKind, who: Payee) => taggedPayment(id.policyId, kind, who, coinsPerUtxoSize, this.v2 ? 2 : 1);
     const newRisk = action.kind === "Issue" || action.kind === "Accept";
     if (newRisk || action.kind === "Cancel") {
       const owner = action.kind === "Accept" ? t.buyer : t.provider;
@@ -142,9 +189,10 @@ export class PolicyTransactions {
       parts.push(guard.pubKey({ keyHash: owner.paymentKey }));
     }
     if (newRisk) {
+      if (this.v2 && t.attestorKey !== this.v2.deployment.attestorKey) throw new Error("Quote differs from the release attestor");
       parts.push(referenceInput({ utxo: await permittingSettings(provider, this.release, t) }));
       const continuation = output({ address: id.address, value: { lovelace: pilotQuote.reserve, [id.unit]: 1n },
-        datum: { type: "inline", data: policyDatum(action.kind === "Issue" ? "Offer" : "Active", t) } });
+        datum: { type: "inline", data: datumFor(action.kind === "Issue" ? "Offer" : "Active", t) } });
       if (pilotQuote.reserve < minCoin(continuation, { coinsPerUtxoSize })) throw new Error("Reserve below ledger minimum");
       parts.push(continuation);
     }
@@ -163,37 +211,58 @@ export class PolicyTransactions {
         redeemer: { data: mintRedeemer("Issue") } }));
     } else {
       const state = action.kind === "Accept" || action.kind === "Cancel" ? "Offer" : "Active";
-      const utxo = await liveState(provider, id, p, state);
-      parts.push(spend.plutus({ utxo, script: id.script, redeemer: { data: spendRedeemer(action) } }));
-      if (action.kind === "Accept") {
-        parts.push(payment("ProviderPremium", t.provider), payment("ServiceFee", deployment.feeAddress));
+      const utxo = await liveState(provider, id, p, state, datumFor);
+      let redeemer: Data;
+      if (action.kind === "Claim" && this.v2) {
+        if (!v2Event(action.event) || !await qualifiesZeroV2(this.v2.deployment, t, action.event, action.signature)) {
+          throw new Error("Certificate does not authorize this zero claim");
+        }
+        redeemer = spendRedeemerV2({ ...action, event: action.event });
       } else {
         if (action.kind === "Claim" && !await qualifiesZero(deployment, t, action.event, action.signature)) {
           throw new Error("Certificate does not authorize this zero claim");
         }
+        redeemer = spendRedeemer(action);
+      }
+      parts.push(spend.plutus({ utxo, script: id.script, redeemer: { data: redeemer } }));
+      if (action.kind === "Accept") {
+        parts.push(payment("ProviderPremium", t.provider), payment("ServiceFee", deployment.feeAddress));
+      } else {
         parts.push(mint.plutus({ script: id.script, assets: { [stateTokenName]: -1n },
           redeemer: { data: mintRedeemer("Burn") } }));
         parts.push(action.kind === "Claim" ? payment("Payout", t.beneficiary) : payment("ReserveReturn", t.provider));
       }
     }
     const built = await builder.build(parts, { payer });
-    const ensureCurrent = () => readSettlement(provider, this.release.settlement, interval);
+    const funding = [...built.selectedInputs, ...(built.collateral?.inputs ?? [])];
+    if (action.kind === "Issue") {
+      const seed = built.inputs.find(u => u.txHash === p.seed.txHash && u.outputIndex === p.seed.outputIndex);
+      if (!seed) throw new Error("Balanced transaction omitted the provider seed");
+      funding.push(seed);
+    }
+    if (funding.some(u => u.address !== payer)) throw new Error("Selected funding input belongs to a different address");
+    const ensureCurrent = () => this.clock(interval);
     const body = structuredClone({ tx: built.tx, txHash: built.txHash, validity: built.validity,
       fee: built.fee, outputs: built.outputs, exUnits: built.exUnits });
     return { body, policy: p, sign: async (signer: PolicySigner) => {
-      await ensureCurrent();
       if (await signer.getNetworkId() !== 0 || await signer.getChangeAddress() !== payer) {
         throw new Error("Signing wallet does not match the selected funding address and network");
       }
+      const live = await provider.fetchAddressUTxOs(payer);
+      if (!funding.every(u => live.some(v => v.output.address === payer &&
+          v.input.txHash === u.txHash && v.input.outputIndex === u.outputIndex))) {
+        throw new Error("Selected funding input is no longer available");
+      }
+      await ensureCurrent();
       await built.sign({ signers: signer });
     }, submit: async () => {
       await ensureCurrent();
       await built.submit();
       return built.txHash;
     }, confirm: async () => {
-      await readSettlement(provider, this.release.settlement);
+      await this.clock();
       const confirmed = await confirmOutputs(provider, built);
-      await readSettlement(provider, this.release.settlement);
+      await this.clock();
       return confirmed;
     } };
   }

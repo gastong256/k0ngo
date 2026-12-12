@@ -3,7 +3,7 @@ import { eventDataV2, exactFields, type EventV2 } from "./protocol-v2.js";
 import { hex } from "./wire.js";
 import { deploymentData, eventData, termsData, type DeploymentV1, type EventV1 } from "./protocol.js";
 import { assertV1Settlement, type Release } from "./settlement-network.js";
-import { makePolicy, type Certificate, type Quote } from "./transactions.js";
+import { makePolicy, type Certificate, type PolicyTransactions, type Quote } from "./transactions.js";
 import type { SeedUtxo } from "./contract.js";
 
 function decimal(s: unknown) {
@@ -20,11 +20,14 @@ export function parseRelease(file: Omit<Release, "deployment"> & { deployment: P
   assertV1Settlement(file.settlement);
   return { ...file, deployment };
 }
-export function parsePolicy(release: Release, file: {
+export function parsePolicy(release: Release | PolicyTransactions, file: {
   seed: SeedUtxo; quote: Omit<Quote, "epoch" | "quoteUntilMs"> & { epoch: string; quoteUntilMs: string };
 }) {
+  exactFields(file, ["seed", "quote"]);
+  exactFields(file.seed, ["txHash", "outputIndex"]);
+  exactFields(file.quote, ["provider", "buyer", "beneficiary", "pool", "epoch", "quoteUntilMs", "attestorKey"]);
   const quote = { ...file.quote, epoch: decimal(file.quote.epoch), quoteUntilMs: decimal(file.quote.quoteUntilMs) };
-  const p = makePolicy(release, file.seed, quote);
+  const p = "makePolicy" in release ? release.makePolicy(file.seed, quote) : makePolicy(release, file.seed, quote);
   termsData(p.terms);
   return p;
 }

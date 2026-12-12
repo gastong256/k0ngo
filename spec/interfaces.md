@@ -145,6 +145,13 @@ the central blueprint before applying the two parameters. The blueprint also
 includes the issued v1 template at its original hash.
 [Blueprint binding](../off-chain/src/contract.ts) · [V2 financial handlers](../on-chain/validators/k0ngo_v2.ak)
 
+The Mesh client admits the manifest and separate operator pins through
+`PolicyTransactions.forV2`. Its signing and submission paths recheck the
+pinned settlement and the transaction’s entire interval. Yaci clients read
+the raw local Shelley genesis, bind the Ogmios tip to the canonical Store
+height and check the live era horizon. The original preprod deployment uses
+the v1 entry point. [CLI and public builder API](../off-chain/README.md)
+
 ### Clock, purchase and anchor
 
 For E in [3, 2³²−1] use the pinned native Conway clock, magic 731001, f=1/5,

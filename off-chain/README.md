@@ -1,14 +1,17 @@
 # K0NGO policy transactions
 
-From the root run `just build`. From `off-chain/`, use the v1 preprod policy CLI with a
-public release, a policy file and the complete funding address.
+Run `just build` in the root. In `off-chain/`, identify the settlement network,
+operator-installed v2 pins, public release, policy and full payer address.
+For a local deployment use `--network yaci`. For the public pilot use
+`--network preprod` and its independently installed release and pins.
 
 ```sh
-npm run policy -- offer --network preprod --release preprod.json --policy policy.json --payer "$PROVIDER" --out offer.cbor
-npm run policy -- accept --network preprod --release preprod.json --policy policy.json --payer "$BUYER" --submit
-npm run policy -- cancel --network preprod --release preprod.json --policy policy.json --payer "$PROVIDER" --submit
-npm run policy -- claim --network preprod --release preprod.json --policy policy.json --payer "$SPONSOR" --certificate event.json --submit
-npm run policy -- expire --network preprod --release preprod.json --policy policy.json --payer "$SPONSOR" --submit
+release_args=(--network yaci --release release.json --pins release-pins.json --policy policy.json)
+npm run policy -- offer "${release_args[@]}" --payer "$PROVIDER" --out offer.cbor
+npm run policy -- accept "${release_args[@]}" --payer "$BUYER" --submit
+npm run policy -- cancel "${release_args[@]}" --payer "$PROVIDER" --submit
+npm run policy -- claim "${release_args[@]}" --payer "$SPONSOR" --certificate certificate.json --submit
+npm run policy -- expire "${release_args[@]}" --payer "$SPONSOR" --submit
 ```
 
 Each command builds a new unsigned transaction and prints the deployment,
@@ -18,13 +21,15 @@ An unavailable balance is `null`. `--out` writes unsigned CBOR to a fresh file.
 confirmation. Use one terminal action per policy. A stale locator requires
 reading the current state to see which transaction consumed it.
 
-**Release file.** Install the release through the operator's trusted channel.
-Its fields are `settlement`, `deployment`, `deploymentId`, `templateHash` and
-`settings`. V1 requires settlement `{"name":"preprod"}`. The `deployment`
-object has the evidence policy's public shape. Settings contains
-`seedUtxo: {txHash, outputIndex}`, `authKeyHash` and `applyDelay` in milliseconds.
-The client re-derives both the domain and the dedicated typed Settings script.
-[Example deployment fields](../evidence/fixture/pipeline/small/policy.json)
+**Release files.** The v2 manifest contains `deployment`, `deploymentId`,
+`settlement` and `settings`. Install the profile, deployment ID, template hash
+and attestor key from the release operator in a separate pins file. Use the
+original local Shelley genesis file through `K0NGO_YACI_GENESIS` or the
+pinned preprod node configuration through `K0NGO_PREPROD_CONFIG`. The CLI
+checks the blueprint, full deployment, dedicated Settings script and live
+settlement history before building. V1 commands for issued preprod policies
+take their original release file and omit `--pins`.
+[Release schema](../spec/interfaces.md#release-and-provider-admission)
 
 **Policy file.** Supply `seed: {txHash, outputIndex}` and `quote`. The quote
 contains `provider`, `buyer`, `beneficiary`, `pool`, `epoch`, `quoteUntilMs` and
@@ -36,8 +41,7 @@ unchanged public `{event, signature}` file from the evidence pipeline.
 [Quote, event and time encoding](../spec/interfaces.md)
 
 **Connections and keys.** The CLI reads the root `.env` and the ignored
-`off-chain/.env.local`. Yaci needs both loopback `INDEXER_URL` and
-`YACI_ADMIN_URL`. Preprod uses the configured Blockfrost-compatible
+`off-chain/.env.local`. Yaci uses loopback `INDEXER_URL`, `YACI_ADMIN_URL` and `OGMIOS_URL` on the same ledger. Preprod uses the configured Blockfrost-compatible
 `INDEXER_URL` or a private `K0NGO_PREPROD_PROJECT_ID` or `DEMETER_API_KEY`.
 The CLI authenticates the selected checkpoint and clock on that connection.
 For offers, set `K0NGO_COVERED_NODE` to the controlled node directory and
@@ -56,51 +60,39 @@ data, a wallet-signing method, submission, and confirmation. Browser callers
 supply their own wallet and an operator-backed registration reader for offers.
 [Mesh transaction API](https://meshjs.dev/apis/txbuilder)
 
-## V2 release files
+## Reusable builders
 
-The package exports the v2 wire codecs, time windows and release checks.
-`checkManifestV2` takes the decoded manifest and independently installed
-operator pins. `checkSettlementV2` compares the authenticated provider
-observation with the deployment. `verifyReleaseV2` also requires the matching
-v2 template in the project blueprint. A v1 template or contradictory manifest
-stops admission before policy funding or Settings signing. Given the verified
-deployment, provider seed and independently installed template hash,
-`derivePolicyV2` returns the applied script, policy ID, token unit and
-testnet enterprise address. The transaction CLI currently builds v1 policies.
-[Manifest fields and chain observations](../spec/interfaces.md#release-and-provider-admission)
+`await PolicyTransactions.forV2(provider, manifest, pins, sources, registration)`
+returns an admitted client. Use `client.makePolicy(seed, quote)` and
+`buildOffer`, `buildAccept`, `buildCancel`, `buildClaim` or `buildExpiry`.
+Each returns a detached unsigned body and separate `sign`, `submit` and
+`confirm` operations. Signing verifies the wallet, funding inputs, checkpoint
+and validity interval. Confirmation checks canonical block membership, fees,
+and every output. A browser can supply public genesis and era readers through
+`SettlementSourcesV2`. Node operators can use `nodeSettlementSources` from
+`k0ngo-off-chain/node`. Use one provider instance per ledger.
 
 ## Financial integration
 
-Place node 11.0.1 and CLI 11.0.0.0 from the pinned release on PATH. Run
-`CARDANO_INIT_REQUIRE_DEVNET=1 just test` from the root. The task owns one Yaci
-settlement ledger. Its financial suite also starts a fresh
-`k0ngo-native-conway` covered chain, with separate spending, attestation and
-pool keys. Set `K0NGO_FINANCIAL_ARTIFACTS` to retain public run files at a
-chosen destination. Each run gets its own subdirectory. For a local replay of
-the same draw, `K0NGO_RETAIN_NATIVE_TEST_STATE=1` retains the operator-only
-native DB and disposable keys under the ignored `evidence/build/` tree.
+Put the pinned node 11.0.1 and CLI 11.0.0.0 on PATH. Run
+`CARDANO_INIT_REQUIRE_DEVNET=1 just test` from the root. The task provisions
+its own Yaci settlement ledger, local node genesis path and Ogmios connection.
+The evidence operator reads the bundled preprod node configuration and public
+Koios history. The prospective case budgets 28 minutes. Set
+`K0NGO_FINANCIAL_ARTIFACTS` to retain the public receipts, native proof
+bundles, winning-slot lists and certificates. Each run creates fresh wallets,
+a dedicated attestor key and a new controlled native genesis.
 
-The archived v1 run used a preprod genesis and Yaci settlement. Release
-admission now rejects that pairing. The local financial suite requires new
-v2 deployment data and builders to exercise the same assertions.
-
-The prospective test fixes epoch 5 and both registered pools before reading
-any schedule. The public preprod entropy block is committed on the native
-chain in epoch 3. The same 600-slot proof for each pool must agree with the
-Haskell schedule. The default test reader translates real Koios genesis,
-block and era responses for the existing evidence verifier. An operator can
-provide a full Blockfrost-compatible `K0NGO_PREPROD_URL`. Issuance requires
-the indexed purchase on canonical preprod, its ancestry to the entropy block
-and 2,160 successors. A purchase confined to Yaci leaves this gate open even
-when the same pool's complete native scan verifies zero. The ledger's expiry
-branch opens 48 hours after epoch end. The default
-short run prepares an unsigned future expiry. To observe expiry on the same
-live ledger, choose a finite wait before starting (for example
-`K0NGO_EXPIRY_WAIT_SECONDS=174000`). The gate requires actual confirmed
-transactions for both terminal outcomes to pass. A separate disposable
-deployment supplies synthetic certificates for the negative financial tests
-and their successful control. [Public preprod history](https://preprod.koios.rest/)
-· [Evidence and trust model](../docs/evidence.md)
+The suite commits to both registered pools in future epoch 5 before reading
+any schedule. The observer checks each confirmed Yaci purchase before cutoff.
+The producer includes the selected future preprod header hash in native epoch
+3. Both complete 600-slot scans must agree with the independent Haskell CLI.
+Issuance rechecks both histories and six linked preprod successors. The suite
+requires a full confirmed zero payout and a confirmed positive reserve return
+after the 15-minute claim window. A missed anchor or a draw without the
+required outcomes leaves the run incomplete. A separate deployment exercises
+the ledger's financial controls with explicitly synthetic facts.
+[Evidence operator](../docs/evidence.md#v2-operator-setup)
 
 To repeat just the synthetic controls and balance check, run
 `just -f devnet/Justfile test-financial-controls` after a root build. This

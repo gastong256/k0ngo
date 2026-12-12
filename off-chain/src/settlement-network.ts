@@ -74,7 +74,7 @@ export async function readSettlement(
   if (interval && (tip.slot >= interval.end || (!allowFutureBuild && tip.slot < interval.first))) {
     throw new Error("Transaction is outside its settlement window");
   }
-  return { network, slot: Number(tip.slot), ms: BigInt(tip.time) * 1000n };
+  return { network, slot: Number(tip.slot), hash: tip.hash as string, ms: BigInt(tip.time) * 1000n };
 }
 
 // Mesh convenience methods can return an empty list on an index failure. Preserve that distinction here.

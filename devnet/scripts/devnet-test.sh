@@ -202,6 +202,9 @@ for component in $components; do
   if [ -f "../$component/Justfile" ]; then
     echo "Running $component integration tests against the devnet ..."
     K0NGO_YACI_LIVE=1 INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
+      OGMIOS_URL="ws://localhost:1337" \
+      K0NGO_YACI_GENESIS="${K0NGO_YACI_GENESIS:-$HOME/.yaci-cli/local-clusters/default/node/genesis/shelley-genesis.json}" \
+      K0NGO_PREPROD_CONFIG="${K0NGO_PREPROD_CONFIG:-$HOME/.yaci-cli/cardano-node/share/preprod/config.json}" \
       just -f "../$component/Justfile" "$suite"
   fi
 done
