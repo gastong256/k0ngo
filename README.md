@@ -23,9 +23,10 @@ entropy block. The prospective payout and confirmed expiry gates remain open.
 
 For new policies the v2 interface binds isolated Yaci settlement to six
 preprod entropy successors and a 15-minute claim window. Public settlement
-requires 2,160 successors and a 24-hour window. V2 has shared wire tests and
-release admission checks. The current financial blueprint implements v1.
-[Versioned interfaces](spec/interfaces.md) · [Verification by invariant](spec/invariants.md#v2-interface-verification)
+requires 2,160 successors and a 24-hour window. The v2 Aiken program and Mesh
+binding are compiled and tested for both profiles. The lifecycle tests use
+synthetic ledger contexts. Prospective v2 attestation and confirmed payments
+remain open. [Versioned interfaces](spec/interfaces.md) · [Financial checks and costs](spec/invariants.md#v2-financial-verification)
 
 ## How a policy would work
 
@@ -117,8 +118,9 @@ through the environment or the ignored `off-chain/.env.local` file.
 
 ### Policy binding and Settings
 
-The project blueprint exposes `k0ngo.policy.mint` and `k0ngo.policy.spend`.
-Both use the same script parameterized by deployment and provider seed. The
+The project blueprint exposes mint and spend under `k0ngo.policy` for v1 and
+`k0ngo_v2.policy` for v2. Each pair uses one script parameterized by
+deployment and provider seed. The
 Mesh package checks the template pin and derives the instance policy ID, token
 unit and enterprise address. [Mesh binding](off-chain/src/contract.ts)
 
@@ -130,7 +132,7 @@ is beta and unaudited. [Settings test](off-chain/src/contract.integration.test.t
 
 The scaffold's `settings-init`, `pause` and `unpause` CLI recipes still operate
 its standalone pause-only example. Its reader checks the flag's exact shape.
-K0NGO admission requires the v1 deployment
+K0NGO admission requires the applicable deployment
 ID and attestor key in Settings. The original gift-card design is retained for
 scaffold provenance. [V1 Settings ABI](spec/interfaces.md#authority-settings-and-chain-identity) · [Original example](spec/giftcard.md)
 

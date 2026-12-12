@@ -3,9 +3,12 @@
 use aiken/builtin
 use aiken/collection/dict
 use aiken/collection/list
+use aiken/primitive/bytearray
 use cardano/address.{Address, VerificationKey, from_script}
 use cardano/assets.{PolicyId}
-use cardano/transaction.{InlineDatum, Input, Output, Transaction}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction,
+}
 use k0ngo/types.{
   Active, Offer, PaymentKind, PolicyDatum, Receipt, Terms, receipt_lovelace,
   reserve_lovelace, state_token_name,
@@ -14,6 +17,18 @@ use k0ngo/types.{
 pub fn terms(datum: PolicyDatum) -> Terms {
   when datum is {
     Offer(t) | Active(t) -> t
+  }
+}
+
+pub fn valid_seed(seed: Data) -> Bool {
+  if seed is OutputReference {
+    and {
+      bytearray.length(seed.transaction_id) == 32,
+      seed.output_index >= 0,
+      seed.output_index <= 65535,
+    }
+  } else {
+    False
   }
 }
 
@@ -63,7 +78,7 @@ pub fn retired(tx: Transaction, id: PolicyId) -> Bool {
 
 // Match the tag before decoding the top-up or checking the destination. An
 // ill-formed output with the same tag cannot be hidden beside a valid match.
-fn has_tag(raw: Data, id: Data, kind: Data) -> Bool {
+fn has_tag(raw: Data, receipt_version: Int, id: Data, kind: Data) -> Bool {
   builtin.choose_data(
     raw,
     {
@@ -71,7 +86,7 @@ fn has_tag(raw: Data, id: Data, kind: Data) -> Bool {
       when fields is {
         [version, policy, purpose, ..] -> and {
             index == 0,
-            version == builtin.i_data(1),
+            version == builtin.i_data(receipt_version),
             policy == id,
             purpose == kind,
           }
@@ -91,11 +106,21 @@ pub fn paid(
   kind: PaymentKind,
   payee: Address,
 ) -> Bool {
+  paid_version(tx, 1, id, kind, payee)
+}
+
+pub fn paid_version(
+  tx: Transaction,
+  version: Int,
+  id: PolicyId,
+  kind: PaymentKind,
+  payee: Address,
+) -> Bool {
   expect [out] = list.filter(
     tx.outputs,
     fn(o) {
       when o.datum is {
-        InlineDatum(raw) -> has_tag(raw, id, kind)
+        InlineDatum(raw) -> has_tag(raw, version, id, kind)
         _ -> False
       }
     },

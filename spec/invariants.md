@@ -33,12 +33,53 @@ Implementation reviews must also examine economic overcoverage and aggregate exp
 | KNG-13 | Golden files contain public test keys and detached signatures. Operational attestor, pool and spending keys require separate custody. The interface test does not exercise live key custody. |
 | KNG-14 | Public manifest admission derives the real ContractsLibrary Settings ID, checks independently installed pins and checks observed genesis, checkpoint and clock. Tests reject the archived contradictory release, reset and profile changes, and unavailable v2 template. The Go/Python wire boundary rejects ambiguous JSON. |
 
-V2 tests evaluate the interface predicates and signed fixtures. Stage 03
-must exercise the applied v2 financial handlers. Stage 04 must establish
-actual v2 chain membership and prospective issuance. Confirmed v2 payments
-and reserve returns belong to the live financial gate.
+The interface tests evaluate the predicates and signed wire fixtures. The
+financial checks below exercise the applied handlers. Prospective v2 issuance
+requires verified chain membership. Confirmed payments and reserve returns
+belong to the live financial gate.
 [Aiken wire tests](../on-chain/test_profile_v2.py) · [Mesh release tests](../off-chain/src/protocol-v2.test.ts) ·
 [Go signatures](../evidence/certificate_v2_test.go) · [Evidence clocks](../evidence/test_profile_v2.py)
+
+## V2 financial verification
+
+Run `just test-on-chain` to compile both programs and evaluate their minting
+and spending purposes. The v2 suite applies the built template to two provider
+seeds on each profile. Each witness receives the complete transaction. The
+tests use public synthetic signatures over the real template's deployment IDs.
+Run `just build` and `just test-off-chain` to reproduce both Mesh bindings.
+[Applied policy suite](../on-chain/test_policy.py) · [Signed test fixtures](../protocol/v2/applied-tests.json) · [Mesh release and binding tests](../off-chain/src/protocol-v2.test.ts)
+
+| Invariants | Applied checks |
+| --- | --- |
+| KNG-04, KNG-05 | Issue requires the consumed provider seed, its full address and signature, exact mint, inline Offer and 20 ADA. Tests vary seed encoding, mint names and quantities, input identity, state address, value and number of continuations. Terminal spend and burn both run. Reusing a payout as Active fails. |
+| KNG-06, KNG-07 | Accept requires the named buyer and preserves every term and the funded state. Two different instances share all payees and a signed fact. Removing either instance's premium, service fee or payout fails even if a single tagged receipt carries both principals. Seeded cases vary payment top-ups, output order and amounts. |
+| KNG-08, KNG-09 | Issue and Accept reject a late quote even in an early transaction. Seeded interval tests check finite grid-aligned bounds, the quote cutoff, both ends of Claim, the first valid Expire interval and Cancel's settlement origin. Cancel requires the provider's signature and an Offer. |
+| KNG-01, KNG-02, KNG-03, KNG-10 | Claim checks result, authority, profile, deployment, covered reset, pool, full epoch and signature. Cases include a signed positive result, a signed different reset, the other profile, legacy domain, every mutated field, malformed data and certificate reuse across separately funded policies. The attestor verifies the effective stake, registered key, native proofs and prospective history off-chain. |
+| KNG-11, KNG-12 | Issue and Accept require a unique, authentic library Settings reference and its current authorized key. Tests distinguish current and proposed pause, and reject a quote and Settings that both substitute a key. Cancel, Claim and Expire pay their fixed recipients through pause, rotation and removal of the reference. |
+| KNG-13, KNG-14 | Fixtures contain public keys and detached signatures. Aiken and Mesh use the central blueprint and agree on the applied IDs. Release tests distinguish a real template pin from the interface vector's synthetic pin. Operational key custody, live deployment identity and transaction confirmation require their own evidence. |
+
+### V2 transaction feasibility
+
+The v2 template is 9,139 CBOR bytes. Both profiles' applied test scripts are
+9,523 bytes. The table gives the larger measured budget across profiles for
+one policy. Each terminal row includes the spend and the burn.
+
+| Transition | CPU steps | Memory units |
+| --- | ---: | ---: |
+| Issue | 306,150,936 | 802,381 |
+| Accept | 455,002,918 | 1,174,842 |
+| Cancel | 202,702,836 | 586,556 |
+| Claim | 569,143,653 | 1,346,411 |
+| Expire | 275,991,382 | 796,803 |
+
+Two-policy Claim measured 1,195,946,786 steps and 2,881,592 memory units.
+Preprod epoch 330 allowed 10,000,000,000 steps, 17,500,000 memory units and
+16,384 transaction bytes. One inline applied program leaves at most 6,861
+bytes for the rest of the transaction. Two distinct inline programs alone
+exceed the byte limit by 2,662. Use reference scripts or separate transactions
+for such batches. These CEK measurements use synthetic ledger contexts.
+Balanced size, fees, ledger evaluation and confirmation are integration
+measurements. [Preprod epoch 330 parameters](https://preprod.koios.rest/api/v1/epoch_params?epoch_no=eq.330&select=epoch_no,max_tx_size,max_tx_ex_mem,max_tx_ex_steps)
 
 ## V1 verification
 

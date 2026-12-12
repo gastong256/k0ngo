@@ -1,20 +1,21 @@
 import { readFileSync } from "node:fs";
-import { serializeData } from "@meshsdk/core";
+import { deserializeAddress, serializeData } from "@meshsdk/core";
 import { expect, it } from "vitest";
 import {
   checkManifestV2, checkSettlementV2, verifyReleaseV2, type ReleasePinsV2, type SettlementObservationV2,
 } from "./release-v2.js";
 import { parseCertificate, parseCertificateV2, parseRelease } from "./policy-files.js";
-import { bundledBlueprint, policyTemplateV2 } from "./contract.js";
+import { bundledBlueprint, derivePolicyV2, policyTemplateV2 } from "./contract.js";
 import { verifyRelease, type Release } from "./settlement-network.js";
 import { PolicyTransactions, addressOf } from "./transactions.js";
 import { deploymentDataV2, deploymentIdV2, eventMessageV2, permitsIntervalV2, policyDatumV2, policyWindowsV2, profileRulesV2, qualifiesZeroV2,
-  receiptDataV2, spendRedeemerV2 } from "./protocol-v2.js";
+  receiptDataV2, spendRedeemerV2, type DeploymentV2 } from "./protocol-v2.js";
 import { preprodShelleyGenesis, qualifiesZero, type PolicyTermsV1, type DeploymentV1 } from "./protocol.js";
 
 const fixture = (path: string) => JSON.parse(readFileSync(new URL("../../" + path, import.meta.url), "utf8"));
 const v1 = fixture("protocol/v1/vectors.json");
 const v2 = fixture("protocol/v2/vectors.json");
+const applied = fixture("protocol/v2/applied-tests.json");
 const rules = fixture("protocol/v2/profiles.json");
 const archived = v2.rejectedV1Release;
 const cert = (v: any) => parseCertificateV2({ event: v.event, signature: v.signature });
@@ -27,6 +28,17 @@ function pinsOf(entry: any): ReleasePinsV2 {
   return { profile: d.profile, deploymentId, templateHash: d.templateHash, attestorKey: d.attestorKey };
 }
 const toBigints = (obj: object) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, BigInt(v)]));
+
+function observation(d: DeploymentV2): SettlementObservationV2 {
+  const local = d.profile === 1;
+  return {
+    networkMagic: local ? 42 : 1, shelleyGenesis: d.settlementGenesis, securityParam: local ? 100 : 2160,
+    byronGenesis: "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937",
+    slotLengthMs: 1000n, systemStartMs: local ? d.settlementOriginMs : 1654041600000n,
+    segmentOriginMs: d.settlementOriginMs, checkpoint: { height: local ? 1n : 46n,
+      slot: local ? 1n : 86400n, timeMs: d.settlementOriginMs + (local ? 1000n : 0n), hash: d.settlementCheckpointHash },
+  };
+}
 
 for (const entry of v2.profiles) {
   const { manifest, cases } = entry;
@@ -98,13 +110,7 @@ for (const entry of v2.profiles) {
   it(`checks independently pinned Settings, authority, chain, and checkpoint for ${manifest.settlement.name}`, async () => {
     const d = await checkManifestV2(manifest, pins);
     const local = d.profile === 1;
-    const observed: SettlementObservationV2 = {
-      networkMagic: local ? 42 : 1, shelleyGenesis: d.settlementGenesis, securityParam: local ? 100 : 2160,
-      byronGenesis: "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937",
-      slotLengthMs: 1000n, systemStartMs: local ? d.settlementOriginMs : 1654041600000n,
-      segmentOriginMs: d.settlementOriginMs, checkpoint: { height: local ? 1n : 46n,
-        slot: local ? 1n : 86400n, timeMs: d.settlementOriginMs + (local ? 1000n : 0n), hash: d.settlementCheckpointHash },
-    };
+    const observed = observation(d);
     checkSettlementV2(d, observed);
     for (const change of [{ networkMagic: 0 }, { shelleyGenesis: "00".repeat(32) }, { securityParam: 6 },
       { segmentOriginMs: d.settlementOriginMs + 1000n }, { slotLengthMs: 100n },
@@ -138,6 +144,53 @@ for (const entry of v2.profiles) {
     if (bundledBlueprint) {
       const v1Only = { ...bundledBlueprint, validators: bundledBlueprint.validators.filter(v => v.title.startsWith("k0ngo.policy.")) };
       expect(() => policyTemplateV2(v1Only)).toThrow(/k0ngo_v2/);
+    }
+  });
+
+  it.runIf(bundledBlueprint)(`admits the compiled template and derives both Aiken instances for ${manifest.settlement.name}`, async () => {
+    const sample = applied.profiles.find((p: { profile: number }) => p.profile === pins.profile);
+    const { attestorKey, deploymentId } = sample;
+    const { templateHash } = applied;
+    const released = { ...manifest, deploymentId, deployment: { ...manifest.deployment, templateHash, attestorKey } };
+    const expected = { ...pins, templateHash, attestorKey, deploymentId };
+    const d = await checkManifestV2(released, expected);
+    expect(policyTemplateV2().hash).toBe(templateHash);
+    expect(serializeData(deploymentDataV2(d))).toBe(sample.deploymentCbor);
+    await expect(verifyReleaseV2(released, expected, observation(d))).resolves.toEqual(d);
+    await expect(verifyReleaseV2(manifest, pins, observation(d))).rejects.toThrow(/template hash/);
+
+    const seed = { txHash: applied.providerSeedTxHash, outputIndex: 0 };
+    expect(sample.policyIds).toHaveLength(2);
+    expect(sample.policyIds[0]).not.toBe(sample.policyIds[1]);
+    for (const [outputIndex, policyId] of sample.policyIds.entries()) {
+      const derived = derivePolicyV2(d, { ...seed, outputIndex }, templateHash);
+      expect(derived.policyId).toBe(policyId);
+      expect(derived.unit).toBe(policyId + "4b30");
+      expect(deserializeAddress(derived.address)).toEqual({ pubKeyHash: "", scriptHash: policyId,
+        stakeCredentialHash: "", stakeScriptCredentialHash: "" });
+    }
+    expect(() => derivePolicyV2(d, seed, pins.templateHash)).toThrow(/template hash/);
+    expect(() => derivePolicyV2({ ...d, templateHash: pins.templateHash }, seed, pins.templateHash)).toThrow(/template hash/);
+    expect(() => derivePolicyV2(d, { ...seed, outputIndex: 65536 }, templateHash)).toThrow(/seed/);
+
+    const key = await crypto.subtle.importKey("raw", Buffer.from(attestorKey, "hex"), "Ed25519", false, ["verify"]);
+    const signatureValid = (sig: string, message: Uint8Array<ArrayBuffer>) =>
+      crypto.subtle.verify("Ed25519", key, Buffer.from(sig, "hex"), message);
+    for (const c of cases) {
+      const { event, signature } = cert({ ...c, event: { ...c.event, attestorKey, deploymentId },
+        signature: sample.signatures[c.name] });
+      const t = { ...terms(entry, event), attestorKey, deploymentId };
+      const bytes = eventMessageV2(event);
+      expect(await signatureValid(signature, bytes)).toBe(true);
+      expect(await qualifiesZeroV2(d, t, event, signature)).toBe(c.qualifiesZero);
+      if (c.qualifiesZero) {
+        const other = { ...event, coveredReset: "ab".repeat(32) };
+        expect(await signatureValid(sample.signatures.otherReset, eventMessageV2(other))).toBe(true);
+        expect(await qualifiesZeroV2(d, t, other, sample.signatures.otherReset)).toBe(false);
+        bytes.set(new TextEncoder().encode("K0NGO/EVENT/1"));
+        expect(await signatureValid(sample.signatures.legacyPrefix, bytes)).toBe(true);
+        expect(await qualifiesZeroV2(d, t, event, sample.signatures.legacyPrefix)).toBe(false);
+      }
     }
   });
 }

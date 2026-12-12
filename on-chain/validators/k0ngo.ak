@@ -1,5 +1,4 @@
 use aiken/collection/dict
-use aiken/primitive/bytearray
 use cardano/assets.{PolicyId}
 use cardano/transaction.{OutputReference, Transaction, resolve_input}
 use k0ngo/settings
@@ -12,18 +11,6 @@ use k0ngo/types.{
 use k0ngo/windows
 use k0ngo/wire
 
-fn valid_seed(seed: Data) -> Bool {
-  if seed is OutputReference {
-    and {
-      bytearray.length(seed.transaction_id) == 32,
-      seed.output_index >= 0,
-      seed.output_index <= 65535,
-    }
-  } else {
-    False
-  }
-}
-
 validator policy(deployment: Deployment, seed: OutputReference) {
   mint(action: MintAction, id: PolicyId, tx: Transaction) {
     when action is {
@@ -32,7 +19,7 @@ validator policy(deployment: Deployment, seed: OutputReference) {
         expect Offer(t) = state.continuation(tx, id)
         and {
           t.policy_id == id,
-          valid_seed(seed),
+          state.valid_seed(seed),
           resolve_input(tx.inputs, seed).address == t.provider,
           state.signed_by(tx, t.provider),
           settings.permits_new_risk(deployment, t, tx),

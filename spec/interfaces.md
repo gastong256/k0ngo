@@ -137,9 +137,13 @@ order. MintAction and PolicyDatum use `k0ngo/types` and SpendAction uses
 `k0ngo/v2`. Compare the template hash from the central blueprint against
 the installed pin before using an instance or funding Settings. Release
 admission rejects a missing v2 template and contradictory ledger declarations,
-including the archived preprod-genesis/Yaci manifest. Stage 02 supplies the
-wire implementation and admission predicates. The current project blueprint
-contains the v1 financial handlers. [Blueprint binding](../off-chain/src/contract.ts)
+including the archived preprod-genesis/Yaci manifest. The v2 financial
+template built with Aiken v1.1.24 has hash
+`9584527ff6cbb471662a07090bfd2c7c0425ec808f5f9f68db854fe2`.
+Mesh's `derivePolicyV2` checks the supplied pin against the deployment and
+the central blueprint before applying the two parameters. The blueprint also
+includes the issued v1 template at its original hash.
+[Blueprint binding](../off-chain/src/contract.ts) · [V2 financial handlers](../on-chain/validators/k0ngo_v2.ak)
 
 ### Clock, purchase and anchor
 

@@ -6,8 +6,9 @@ establish this event. Settlement targets Cardano preprod. The covered chain is
 the explicitly identified native controlled Conway chain. Gate R verified
 historical schedules on that chain. Version 2 freezes the two settlement
 profiles for new policies.
-The project blueprint currently enforces the five financial transitions under
-v1. V2 has executable deployment, time and certificate interfaces. [Gate R](../docs/praos-feasibility.md) ·
+The project blueprint enforces all five financial transitions for the issued
+v1 program and both v2 profiles. The applied v2 scripts have been exercised
+with signed test facts and synthetic ledger contexts. [Gate R](../docs/praos-feasibility.md) ·
 [Executable interfaces](interfaces.md)
 
 ## What the parties agree to

@@ -1,10 +1,11 @@
 // Browser-safe CIP-57 binding for the shared mint/spend program.
 import {
   applyCborEncoding, applyParamsToScript, mOutputReference, resolvePlutusScriptAddress,
-  resolveScriptHash,
+  resolveScriptHash, type Data,
 } from "@meshsdk/core";
 import { bundledBlueprint } from "./blueprint.generated.js";
 import { deploymentData, stateTokenName, type DeploymentV1 } from "./protocol.js";
+import { deploymentDataV2, type DeploymentV2 } from "./protocol-v2.js";
 
 type Argument = { title?: string; schema: { $ref?: string; [key: string]: unknown } };
 type Handler = {
@@ -61,17 +62,26 @@ export function policyTemplateV2(blueprint: Blueprint | null = bundledBlueprint)
   return readTemplate(blueprint, 2);
 }
 
-/** The caller obtains the template pin and deployment from the selected release. */
-export function derivePolicy(deployment: DeploymentV1, seed: SeedUtxo, templateHash: string) {
-  const template = policyTemplate();
+function applyPolicy(template: { code: string; hash: string }, templateHash: string,
+    deployment: Data, seed: SeedUtxo) {
   if (template.hash !== templateHash) throw new Error("Unrecognized policy template hash");
   if (seed.txHash.length !== 64 || /[^0-9a-f]/.test(seed.txHash) ||
       !Number.isInteger(seed.outputIndex) || seed.outputIndex < 0 || seed.outputIndex > 65535) {
     throw new Error("Invalid provider seed");
   }
   const code = applyParamsToScript(template.code,
-    [deploymentData(deployment), mOutputReference(seed.txHash, seed.outputIndex)], "Mesh");
+    [deployment, mOutputReference(seed.txHash, seed.outputIndex)], "Mesh");
   const script = { code, version: "V3" } as const;
   const policyId = resolveScriptHash(code, script.version);
   return { script, policyId, address: resolvePlutusScriptAddress(script, 0), unit: policyId + stateTokenName };
+}
+
+/** The caller obtains the template pin independently from the selected release. */
+export function derivePolicy(deployment: DeploymentV1, seed: SeedUtxo, templateHash: string) {
+  return applyPolicy(policyTemplate(), templateHash, deploymentData(deployment), seed);
+}
+
+export function derivePolicyV2(deployment: DeploymentV2, seed: SeedUtxo, templateHash: string) {
+  if (deployment.templateHash !== templateHash) throw new Error("Deployment differs from the template hash pin");
+  return applyPolicy(policyTemplateV2(), templateHash, deploymentDataV2(deployment), seed);
 }

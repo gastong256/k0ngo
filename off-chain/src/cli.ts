@@ -1,4 +1,4 @@
-import { policyTemplate, hasBundledBlueprint } from "./contract.js";
+import { bundledBlueprint, hasBundledBlueprint, policyTemplate, policyTemplateV2 } from "./contract.js";
 import {
   connectSettings,
   createWalletFromEnv,
@@ -28,6 +28,11 @@ async function printStatus(): Promise<void> {
   const { code, hash } = policyTemplate();
   console.log(`K0NGO v1 policy template ${hash} (${code.length / 2} CBOR bytes)`);
   console.log("k0ngo.policy.mint and k0ngo.policy.spend take deployment, then seed.");
+  if (bundledBlueprint?.validators.some(v => v.title.startsWith("k0ngo_v2.policy."))) {
+    const v2 = policyTemplateV2();
+    console.log(`K0NGO v2 policy template ${v2.hash} (${v2.code.length / 2} CBOR bytes)`);
+    console.log("k0ngo_v2.policy.mint and k0ngo_v2.policy.spend take deployment, then seed.");
+  }
 
   const env = loadEnv();
   if (!env.ok) {

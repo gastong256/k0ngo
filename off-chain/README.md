@@ -63,8 +63,11 @@ The package exports the v2 wire codecs, time windows and release checks.
 operator pins. `checkSettlementV2` compares the authenticated provider
 observation with the deployment. `verifyReleaseV2` also requires the matching
 v2 template in the project blueprint. A v1 template or contradictory manifest
-stops admission before policy funding or Settings signing. V2 transaction
-construction requires the v2 financial handlers. [Manifest fields and chain observations](../spec/interfaces.md#release-and-provider-admission)
+stops admission before policy funding or Settings signing. Given the verified
+deployment, provider seed and independently installed template hash,
+`derivePolicyV2` returns the applied script, policy ID, token unit and
+testnet enterprise address. The transaction CLI currently builds v1 policies.
+[Manifest fields and chain observations](../spec/interfaces.md#release-and-provider-admission)
 
 ## Financial integration
 

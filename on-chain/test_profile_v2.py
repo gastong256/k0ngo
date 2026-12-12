@@ -1,4 +1,4 @@
-"""Evaluate v2 predicates without installing a v2 validator."""
+"""Evaluate the frozen v2 wire vectors and profile predicates directly in UPLC."""
 import json
 import unittest
 
