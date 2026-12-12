@@ -17,6 +17,16 @@ npm run policy -- expire "${release_args[@]}" --payer "$SPONSOR" --submit
 Each command builds a new unsigned transaction and prints the deployment,
 policy ID, slot interval, fee, outputs and available payer balance in lovelace.
 An unavailable balance is `null`. `--out` writes unsigned CBOR to a fresh file.
+
+The address UTxO endpoints on Yaci Store and Blockfrost use offset pagination.
+The reader compares each output reference and its amounts across two complete
+scans at the same reported height and hash. The scans use ascending pages of
+100 and descending pages of 99. Both scans must reach an empty page and
+fit within the original limit of 99,900 outputs. A moving tip or conflicting rows allow at most three attempts.
+An HTTP failure leaves the balance unknown. This checks consistency within
+the selected index. A consistently stale or incomplete index can still agree
+with itself. For settlement, verify the confirmed spend and its tagged outputs.
+
 `--submit` signs, submits and waits for indexed block membership and output
 confirmation. Use one terminal action per policy. A stale locator requires
 reading the current state to see which transaction consumed it.

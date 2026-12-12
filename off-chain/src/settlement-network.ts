@@ -77,36 +77,74 @@ export async function readSettlement(
   return { network, slot: Number(tip.slot), hash: tip.hash as string, ms: BigInt(tip.time) * 1000n };
 }
 
-// Only a complete response from the selected ledger can establish a balance or an absent token.
-export async function readAddressAssets(provider: Pick<IFetcher, "get">, address: string): Promise<Map<string, bigint>> {
+type AddressIndex = Pick<IFetcher, "get">;
+
+async function indexGet(provider: AddressIndex, path: string) {
+  try {
+    return await provider.get(path);
+  } catch {
+    throw new Error("Address UTxO index unavailable");
+  }
+}
+
+async function addressTip(provider: AddressIndex) {
+  const tip = await indexGet(provider, "blocks/latest");
+  if (!Number.isSafeInteger(tip?.height) || tip.height < 0 ||
+      typeof tip.hash !== "string" || !/^[a-f0-9]{64}$/.test(tip.hash)) {
+    throw new Error("Address UTxO index tip unavailable");
+  }
+  return tip.height + "#" + tip.hash;
+}
+
+async function scanAssets(provider: AddressIndex, address: string, count: number, order: "asc" | "desc") {
   const totals = new Map<string, bigint>();
-  const seen = new Set<string>();
+  const outputs = new Map<string, string>();
   const invalid = () => new Error("Malformed address UTxO response");
-  for (let page = 1; page <= 1000; page++) {
-    const rows = await provider.get(`addresses/${address}/utxos?count=100&page=${page}&order=asc`)
-      .catch(() => { throw new Error("Address UTxO index unavailable"); });
-    if (!Array.isArray(rows) || rows.length > 100) throw invalid();
-    if (rows.length === 0) return totals;
+  const maxOutputs = 99900;
+  const maxPages = Math.ceil(maxOutputs / count) + 1; // Includes the closing empty page.
+  for (let page = 1; page <= maxPages; page++) {
+    const rows = await indexGet(provider, `addresses/${address}/utxos?count=${count}&page=${page}&order=${order}`);
+    if (!Array.isArray(rows) || rows.length > count) throw invalid();
+    if (rows.length === 0) return { outputs, totals };
+    if (outputs.size + rows.length > maxOutputs) throw new Error("Address UTxO pagination limit exceeded");
     for (const row of rows) {
       if (row?.address !== address || typeof row.tx_hash !== "string" || !/^[a-f0-9]{64}$/.test(row.tx_hash) ||
           !Number.isInteger(row.output_index) || row.output_index < 0 || row.output_index > 65535 ||
           !Array.isArray(row.amount)) throw invalid();
       const ref = row.tx_hash + "#" + row.output_index;
-      if (seen.has(ref)) throw invalid();
-      seen.add(ref);
+      if (outputs.has(ref)) throw invalid();
       const units = new Set<string>();
+      const value: string[] = [];
       for (const amount of row.amount) {
         const unit = amount?.unit, quantity = amount?.quantity;
         if (typeof unit !== "string" || (unit !== "lovelace" && !/^(?:[a-f0-9]{2}){28,60}$/.test(unit)) ||
             units.has(unit) || typeof quantity !== "string" || !/^(0|[1-9][0-9]*)$/.test(quantity) ||
             (unit !== "lovelace" && quantity === "0")) throw invalid();
         units.add(unit);
+        value.push(unit + ":" + quantity);
         totals.set(unit, (totals.get(unit) ?? 0n) + BigInt(quantity));
       }
       if (!units.has("lovelace")) throw invalid();
+      outputs.set(ref, value.sort().join(","));
     }
   }
   throw new Error("Address UTxO pagination limit exceeded");
+}
+
+// These REST routes do not acquire a ledger point. Change page boundaries and
+// direction so a stale offset page cannot simply corroborate its own contents.
+export async function readAddressAssets(provider: AddressIndex, address: string): Promise<Map<string, bigint>> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const tip = await addressTip(provider);
+    const first = await scanAssets(provider, address, 100, "asc");
+    if (await addressTip(provider) !== tip) continue;
+    const second = await scanAssets(provider, address, 99, "desc");
+    if (await addressTip(provider) !== tip || second.outputs.size !== first.outputs.size) continue;
+    if (Array.from(first.outputs).every(([ref, value]) => second.outputs.get(ref) === value)) {
+      return first.totals;
+    }
+  }
+  throw new Error("Consistent address UTxO observation unavailable");
 }
 
 export async function readLovelaceBalance(provider: Pick<IFetcher, "get">, address: string) {

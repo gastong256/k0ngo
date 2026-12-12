@@ -1,6 +1,7 @@
 """Public CLI and source boundary tests using the retained native attestation cases."""
 
 import copy
+from io import BytesIO
 import os
 from pathlib import Path
 import shutil
@@ -9,13 +10,14 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from formats import HERE, Invalid, Unavailable, digest, encoded, native, parse
 import pipeline
 from live_pipeline import active_datum
 from policy_binding import applied_policy
-from settlement import Preprod, posix_sec, preprod_slot
-from test_index import responses
+from settlement import K, Preprod, check_api_version, posix_sec, preprod_slot
+from test_index import header_chain, responses
 from yaci_scenario import preprod_has_transaction
 
 CASES = HERE / "fixture/pipeline"
@@ -214,6 +216,32 @@ class Attestation(unittest.TestCase):
             shutil.copyfile(HERE / "fixture" / src, self.scope / "frozen" / dest)
         self.command("attest", HERE / "fixture/small.slots", self.denied, code=3)
 
+    def test_signed_integer_spelling_at_both_file_boundaries(self):
+        for directory in (CASES, HERE / "fixture/financial-v2"):
+            case = directory / "small"
+            if directory != CASES:
+                shutil.copyfile(directory / "release-pins.json", self.scope / "release-pins.json")
+            shutil.copyfile(case / "policy.json", self.scope / "policy.json")
+            for name in ("context.json", "observation.json", "pins.json"):
+                shutil.copyfile(case / name, self.scope / "frozen" / name)
+            raw = encoded(parse((case / "certificate.json").read_bytes())).rstrip()
+            field = b'"result":0'
+            self.assertEqual(raw.count(field), 1)
+            self.cert.write_bytes(raw.ljust(8192))
+            self.assertEqual(self.command("inspect", case / "proofs.slots", self.cert)["outcome"], "VALID_K_ZERO")
+            for bad in (
+                *(raw.replace(field, b'"result":' + v) for v in
+                  (b"-0", b"0.0", b"0e0", b"-1", b"false", b"01", b"1e-9999")),
+                raw.replace(field, br'"result":0,"\u0072esult":0'),
+                raw.replace(field, b'"result":0,"result":0'),
+                raw.replace(field, b'"res\xffult":0'),
+                raw.ljust(8193),
+            ):
+                with self.subTest(version=directory.name, size=len(bad)):
+                    self.cert.write_bytes(bad)
+                    self.command("inspect", case / "proofs.slots", self.cert, code=2)
+        self.assertEqual(parse(b'{"activeSlotsCoeff":0.2}')["activeSlotsCoeff"], 0.2)
+
     def test_certificate_schema_signature_and_authorized_outcome(self):
         good = (self.case / "certificate.json").read_bytes()
         c = parse(good)
@@ -366,6 +394,70 @@ class Attestation(unittest.TestCase):
             with self.assertRaises((Unavailable, FileNotFoundError)):
                 applied_policy(p, {"txId": "00" * 32, "outputIndex": 0})
 
+    def test_v1_depth_rechecks_linked_canonical_headers(self):
+        cutoff = 141300000
+        anchor = "4f" * 32
+        table = header_chain(cutoff, anchor, K)
+        tip = table["/blocks/latest"]
+        idx = Preprod("http://localhost")
+        idx.get = lambda path: table["/" + path]
+
+        def final():
+            return idx.anchor(anchor, cutoff - 100, cutoff, True)
+
+        self.assertEqual(final()["block"]["hash"], anchor)
+        page = "/blocks/" + anchor + "/next?count=100"
+        rows = table[page]
+        for path, value in (
+            ("/blocks/latest", table["/blocks/" + str(tip["height"] - 1)]),
+            ("/blocks/latest", dict(tip, hash="ff" * 32)),
+            ("/blocks/latest", dict(tip, slot=cutoff + 2, time=posix_sec(cutoff + 2))),
+            (page, rows[:-1]),
+            (page, [dict(rows[0], previous_block="ff" * 32), *rows[1:]]),
+            (page, [dict(rows[0], time=rows[0]["time"] + 1), *rows[1:]]),
+            ("/blocks/" + str(tip["height"]), dict(tip, hash="ff" * 32)),
+        ):
+            with self.subTest(route=path), patch.dict(table, {path: value}), self.assertRaises(Unavailable):
+                final()
+
+        # The initial chain can be sound and roll back during the page walk.
+        tips = iter([tip, table["/blocks/" + str(tip["height"] - 1)]])
+        idx.get = lambda path: next(tips) if path == "blocks/latest" else table["/" + path]
+        with self.assertRaises(Unavailable):
+            final()
+
+    def test_history_retries_only_transient_reads_within_the_budget(self):
+        idx = Preprod("http://localhost")
+        for code, headers, succeeds in (
+            (503, {}, True), (504, {}, True), (503, {"Retry-After": "30"}, False),
+            (403, {}, False), (404, {}, False), (429, {}, False),
+        ):
+            replies = [HTTPError("http://localhost", code, "", headers, None), BytesIO(b'{"version":"2.0.0-beta.4"}')]
+            with self.subTest(code=code, headers=headers), patch.object(idx.client, "open", side_effect=replies) as read:
+                if succeeds:
+                    self.assertEqual(idx.api_version(), "2.0.0-beta.4")
+                    self.assertEqual(read.call_count, 2)
+                else:
+                    with self.assertRaises(Unavailable):
+                        idx.api_version()
+                    self.assertEqual(read.call_count, 1)
+        with patch.object(idx.client, "open", side_effect=ConnectionResetError()) as read:
+            with self.assertRaises(Unavailable):
+                idx.api_version()
+            self.assertEqual(read.call_count, 2)
+        for raw in (b"{}", b"[]", b"invalid"):
+            with patch.object(idx.client, "open", return_value=BytesIO(raw)) as read, self.assertRaises(Unavailable):
+                idx.api_version()
+            read.assert_called_once()
+
+    def test_supported_versions_are_bounded_semver(self):
+        for version in ("2.0.0-beta.4", "2.0.0-rc.0+build.0004", "0.1.1+001"):
+            check_api_version(version)
+        for version in (None, 2, "", "2.0", "02.0.0", "2.0.0-beta.01", "2.0.0-", "2.0.0+",
+                        "2.0.0-a..b", "2.0.0-ß", "2.0.0/a", "2.0.0\n", "2.0.0+" + "a" * 96):
+            with self.subTest(version=version), self.assertRaises(Unavailable):
+                check_api_version(version)
+
     def test_v1_provider_patch_preserves_frozen_purchase_and_audit(self):
         p, opens, cutoff = pipeline.policy_at(self.scope)
         observation = self.scope / "frozen/observation.json"
@@ -386,7 +478,7 @@ class Attestation(unittest.TestCase):
             patch.object(pipeline.covered, "history", return_value=obs["coveredHistory"]),
             patch.object(pipeline, "Preprod", return_value=idx),
         ):
-            for version in ("0.1.0", "0.1.1"):
+            for version in ("0.1.0", "0.1.1", "2.0.0-beta.4", "2.0.0+build.01"):
                 table["/"]["version"] = version
                 self.assertEqual(pipeline.confirm(self.scope, p, obs, opens, cutoff), (audit, {"apiVersion": version}))
             with patch.dict(table["/blocks/1001"], previous_block="cc" * 32), self.assertRaises(Unavailable):

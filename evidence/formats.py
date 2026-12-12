@@ -59,12 +59,23 @@ def unique(pairs):
     return obj
 
 
-def parse(data, *, exact_fractions=False):
+def canonical_integer(token):
+    if token == "-0":
+        raise Invalid("noncanonical integer")
+    return int(token)
+
+
+def reject_fraction(_):
+    raise Invalid("expected an integer token")
+
+
+def parse(data, *, exact_fractions=False, integers_only=False):
     try:
         return json.loads(
             data.decode("utf-8"),
             object_pairs_hook=unique,
-            parse_float=Decimal if exact_fractions else float,
+            parse_int=canonical_integer,
+            parse_float=reject_fraction if integers_only else (Decimal if exact_fractions else float),
             parse_constant=lambda _: fail_json(),
         )
     except (ValueError, RecursionError) as err:

@@ -379,13 +379,16 @@ class AttestationV2(unittest.TestCase):
     def test_anchor_refresh_keeps_frozen_provenance_and_rechecks_chain_identity(self):
         h, obs, _, _, table = self.histories(False)
         captured = encoded(obs)
-        table["/"]["version"] = "0.1.1"
-        _, confirmation = h.confirmed(obs)
-        self.assertEqual(confirmation["apiVersion"], "0.1.1")
-        self.assertEqual(confirmation["depth"], 2160)
-        self.assertEqual(encoded(obs), captured)
+        for version in ("0.1.1", "2.0.0-beta.4+build.001"):
+            table["/"]["version"] = version
+            _, confirmation = h.confirmed(obs)
+            self.assertEqual(confirmation["apiVersion"], version)
+            self.assertEqual(confirmation["depth"], 2160)
+            self.assertEqual(encoded(obs), captured)
         frozen = obs["preprodAnchor"]
         self.assertEqual(frozen["apiVersion"], "0.1.0")
+        with patch.dict(frozen, apiVersion="2.0.0-beta.4"):
+            self.assertEqual(h.confirmed(obs)[1]["apiVersion"], version)
         for obj, key, value in (
             (frozen["block"], "hash", "01" * 32), (frozen["parent"], "slot", frozen["parent"]["slot"] - 1),
             (frozen, "checkpointHash", "02" * 32), (frozen, "sourceApi", "koios"),

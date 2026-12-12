@@ -9,10 +9,12 @@ import { readAddressAssets, readLovelaceBalance, readSettlement, type Settlement
 import { pilotQuote, receiptData } from "./protocol.js";
 
 const key = "12".repeat(28);
+const stableTip = { height: 100, hash: "aa".repeat(32) };
 it("reports an unavailable balance when the index fails or repeats an output", async () => {
   const address = addressOf({ paymentKey: key, stake: null });
   const row = { address, tx_hash: "ab".repeat(32), output_index: 0, amount: [{ unit: "lovelace", quantity: "9000000000000001" }] };
-  const pages = (...values: unknown[]) => ({ get: async () => values.shift() } as Pick<SettlementProvider, "get">);
+  const pages = (...values: unknown[]) => ({ get: async (path: string) => path === "blocks/latest"
+    ? stableTip : values[Number(new URL(path, "http://localhost").searchParams.get("page")) - 1] } as Pick<SettlementProvider, "get">);
   expect(await readLovelaceBalance(pages([]), address)).toBe(0n);
   expect(await readLovelaceBalance(pages([row], [{ ...row, output_index: 1 }], []), address)).toBe(18000000000000002n);
   expect(await readLovelaceBalance(pages([row], [row]), address)).toBeNull();
@@ -29,7 +31,8 @@ it("requires complete successful Yaci pages for ADA balances and policy-token ab
   const service = createServer((req, res) => {
     const url = new URL(req.url!, "http://localhost");
     res.setHeader("Content-Type", "application/json");
-    respond(Number(url.searchParams.get("page")), res);
+    if (url.pathname === "/blocks/latest") res.end(JSON.stringify(stableTip));
+    else respond(Number(url.searchParams.get("page")), res);
   });
   service.listen(0, "127.0.0.1");
   await once(service, "listening");
@@ -57,6 +60,61 @@ it("requires complete successful Yaci pages for ADA balances and policy-token ab
     await new Promise<void>(resolve => service.close(() => resolve()));
   }
 });
+it("keeps the surviving token across a spend and rejects stale or incomplete pages", async () => {
+  const address = addressOf({ paymentKey: key, stake: null });
+  const token = "bb".repeat(28) + "4b30";
+  const before = Array.from({ length: 101 }, (_, i) => ({
+    address, tx_hash: (i + 1).toString(16).padStart(64, "0"), output_index: 0,
+    amount: [{ unit: "lovelace", quantity: i === 100 ? "20000000" : "2000000" }],
+  }));
+  before[100].amount.push({ unit: token, quantity: "1" });
+  const after = before.slice(1);
+  const next = { height: 101, hash: "bb".repeat(32) };
+  const observe = (start: typeof before, change: "none" | "spend" | "lag" | "missing" | "rollback" | "changed-ref") => {
+    let tip = stableTip, rows = start;
+    return readAddressAssets({ get: async (path: string) => {
+      if (path === "blocks/latest") {
+        if (change === "rollback") tip = tip === stableTip ? { ...stableTip, hash: next.hash } : stableTip;
+        return tip;
+      }
+      const query = new URL(path, "http://localhost").searchParams;
+      const page = Number(query.get("page")), count = Number(query.get("count"));
+      const ascending = query.get("order") === "asc";
+      // A stale first page can outlive its reported tip. The independently
+      // ordered pages reflect the newer index and expose the missing output.
+      if (change === "lag") rows = ascending && page === 1 ? before : after;
+      if (change === "missing" && ascending && page === 2) return [];
+      const ordered = ascending ? rows : [...rows].reverse();
+      const result = ordered.slice((page - 1) * count, page * count);
+      if (change === "changed-ref" && !ascending && page === 1) {
+        result[0] = { ...result[0], tx_hash: "ff".repeat(32) };
+      }
+      if (change === "spend") { tip = next; rows = after; }
+      return result;
+    } }, address);
+  };
+  for (const [rows, ada] of [[before, 220000000n], [after, 218000000n]] as const) {
+    expect(await observe(rows, "none")).toEqual(new Map([["lovelace", ada], [token, 1n]]));
+  }
+  expect(await observe(before, "spend")).toEqual(new Map([["lovelace", 218000000n], [token, 1n]]));
+  for (const mode of ["lag", "missing", "rollback", "changed-ref"] as const) {
+    await expect(observe(before, mode)).rejects.toThrow("unavailable");
+  }
+});
+
+it("bounds a nonterminating address index", async () => {
+  const address = addressOf({ paymentKey: key, stake: null });
+  let pages = 0;
+  const provider = { get: async (path: string) => {
+    if (path === "blocks/latest") return stableTip;
+    pages++;
+    return [{ address, tx_hash: pages.toString(16).padStart(64, "0"), output_index: 0,
+      amount: [{ unit: "lovelace", quantity: "2000000" }] }];
+  } };
+  await expect(readAddressAssets(provider, address)).rejects.toThrow("pagination limit");
+  expect(pages).toBe(1000);
+});
+
 it("preserves the entire testnet payee and excludes a mainnet address sharing the credentials", () => {
   for (const stake of [null, { kind: "key" as const, hash: key }, { kind: "script" as const, hash: key }]) {
     const p = { paymentKey: key, stake };

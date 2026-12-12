@@ -1,6 +1,7 @@
 """Loopback simulation of the preprod index only, with no submission or signing endpoint."""
 
 from contextlib import contextmanager
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 
@@ -12,26 +13,25 @@ def block(slot, height, h, parent):
     return {"slot": slot, "height": height, "hash": h, "previous_block": parent, "time": posix_sec(slot)}
 
 
-def responses(cutoff, anchor, txid, active, policy_id, address):
+def responses(cutoff, anchor, txid, active, policy_id, address, depth=K):
     accept = block(cutoff - 5, 1000, "a4" * 32, "a3" * 32)
     parent = block(cutoff, 1001, "b4" * 32, accept["hash"])
     first = block(cutoff + 2, 1002, anchor, parent["hash"])
-    tip = block(cutoff + K * 20 + 3, 1002 + K, "c4" * 32, "c3" * 32)
-    cp = block(86400, 40, CHECKPOINT, "a0" * 32)
+    era_end = cutoff + depth + 102
+    cp = block(86400, 46, CHECKPOINT, "a0" * 32)
     table = {
         "/": {"version": "0.1.0"},
         "/genesis": {"system_start": 1654041600, "network_magic": 1, "security_param": K},
         "/network/eras": [
             {
                 "start": {"slot": 86400, "time": 1728000},
-                "end": {"slot": tip["slot"] + 99, "time": posix_sec(tip["slot"] + 99) - 1654041600},
+                "end": {"slot": era_end, "time": posix_sec(era_end) - 1654041600},
                 "parameters": {"slot_length": 1},
             }
         ],
-        "/blocks/latest": tip,
         "/blocks/slot/86400": cp,
     }
-    for b in (accept, parent, first):
+    for b in (cp, accept, parent, first):
         for ref in (b["height"], b["hash"]):
             table[f"/blocks/{ref}"] = b
     table[f"/blocks/{accept['hash']}/next?count=1"] = [parent]
@@ -61,6 +61,16 @@ def responses(cutoff, anchor, txid, active, policy_id, address):
             }
         ],
     }
+    rows = [table["/blocks/1002"]]
+    for i in range(1, depth + 1):
+        h = sha256(bytes.fromhex(rows[-1]["hash"]) + b"test").hexdigest()
+        row = block(cutoff + 2 + i, 1002 + i, h, rows[-1]["hash"])
+        table[f"/blocks/{1002 + i}"] = table["/blocks/" + h] = row
+        rows.append(row)
+    for i in range(0, depth, 100):
+        batch = rows[i + 1 : i + 101]
+        table[f"/blocks/{rows[i]['hash']}/next?count={len(batch)}"] = batch
+    table["/blocks/latest"] = rows[-1]
     return table
 
 
@@ -107,22 +117,7 @@ def index_server(table):
 
 def header_chain(cutoff, anchor, depth):
     """Simulated, fully linked preprod successors. Heights used for tests only."""
-    from hashlib import sha256
-
-    table = responses(cutoff, anchor, "13" * 32, "", "01" * 28, "")
-    cp = block(86400, 46, CHECKPOINT, "a0" * 32)
-    table["/blocks/slot/86400"] = table["/blocks/46"] = cp
-    rows = [table["/blocks/1002"]]
-    for i in range(1, depth + 1):
-        h = sha256(bytes.fromhex(rows[-1]["hash"]) + b"test").hexdigest()
-        row = block(cutoff + 2 + i, 1002 + i, h, rows[-1]["hash"])
-        table[f"/blocks/{1002 + i}"] = table["/blocks/" + h] = row
-        rows.append(row)
-    for i in range(0, depth, 100):
-        batch = rows[i + 1 : i + 101]
-        table[f"/blocks/{rows[i]['hash']}/next?count={len(batch)}"] = batch
-    table["/blocks/latest"] = rows[-1]
-    return table
+    return responses(cutoff, anchor, "13" * 32, "", "01" * 28, "", depth)
 
 
 def yaci_history(deployment, slot):

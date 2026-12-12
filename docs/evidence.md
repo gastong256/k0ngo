@@ -331,9 +331,12 @@ per slot. [Controlled-node layout](../evidence/network.py) · [Native history re
 Use HTTPS for a remote service. HTTP is supported on literal loopback for a
 local index. The optional `K0NGO_PREPROD_PROJECT_ID` is supplied privately
 to the attestation process. Redirects are disabled. The adapter checks
-network magic, system start, the canonical Shelley checkpoint at slot 86400
+network magic, system start, the canonical Shelley checkpoint by height 46, slot 86400 and hash
 and the one-second era that covers the purchase and anchor. It relies on
 the configured index for canonical block, transaction and UTxO responses.
+The frozen anchor retains the exact provider version, including bounded SemVer
+prerelease and build identifiers. Confirmation records the version returned by
+the new read and rechecks the original chain identity.
 [Preprod reader](../evidence/settlement.py) · [Provider API](https://docs.blockfrost.io/)
 
 ### Freeze, prove and certify
@@ -354,7 +357,8 @@ the configured index for canonical block, transaction and UTxO responses.
    600 ordered native checks and the exact eligible slot list. For issuance,
    make the authorized Ed25519 PEM available through `K0NGO_ATTESTOR_KEY`.
    `attest` rechecks the covered lineage and canonical preprod reads, requires
-   2160 successor blocks after the anchor, and checks the timely confirmed
+   2,160 linked successor blocks after the anchor, rechecks the canonical anchor,
+   depth endpoint and tip, and checks the timely confirmed
    Active output for the applied policy. It follows parent hashes from that
    acceptance through the designated preprod entropy block. It publishes the signature only
    after the complete native scan succeeds. The signature over a positive
@@ -417,7 +421,8 @@ self-reported manifest alone cannot authenticate a source.
 
 The operator CLI admits regular input files. Certificate and context limits
 are 8 KiB each. The frozen observation limit is 128 KiB. HTTP reads are
-limited to 256 KiB per response with a three-second timeout. Each command
+limited to 256 KiB per response with a three-second socket timeout budget.
+A transient GET failure permits one retry within that budget. Each command
 has a 30-second deadline and handles SIGINT/SIGTERM. The local history reader
 checks every header link from the retained deployment checkpoint to the
 frozen acquisition point, with a limit of 8192 headers and 16 MiB of framed

@@ -2,6 +2,8 @@
 
 import os
 import re
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -21,9 +23,27 @@ def posix_sec(slot):
     return SHELLEY_MS // 1000 + slot - SHELLEY_SLOT
 
 
+def canonical_order(first, last):
+    distance = last["height"] - first["height"]
+    if distance == 0:
+        return first == last
+    return (
+        0 < distance <= last["slot"] - first["slot"] and first["hash"] != last["hash"]
+        and (distance != 1 or last["parent"] == first["hash"])
+    )
+
+
 def check_api_version(version):
+    # Numeric release components keep the existing three-digit bound.
+    number = r"(?:0|[1-9][0-9]{0,2})"
+    identifier = r"[A-Za-z0-9-]+"
+    suffix = rf"{identifier}(?:\.{identifier})*"
+    match = isinstance(version, str) and len(version) <= 96 and re.fullmatch(
+        rf"{number}\.{number}\.{number}(?:-({suffix}))?(?:\+{suffix})?", version
+    )
     require(
-        type(version) is str and re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", version),
+        match and all(not (part.isdigit() and len(part) > 1 and part.startswith("0"))
+                      for part in (match[1] or "").split(".")),
         "unsupported settlement API version response",
     )
 
@@ -68,8 +88,24 @@ class HistoryIndex:
     def get(self, route, body=None):
         try:
             req = Request(self.endpoint + "/" + route, data=body, headers=self.headers)
-            with self.client.open(req, timeout=3) as response:
-                raw = response.read(256 * 1024 + 1)
+            deadline = time.monotonic() + 3
+            for attempt in range(2):
+                remaining = deadline - time.monotonic()
+                require(remaining > 0, "history read deadline exceeded")
+                try:
+                    with self.client.open(req, timeout=remaining) as response:
+                        raw = response.read(256 * 1024 + 1)
+                    break
+                except HTTPError as err:
+                    err.close()
+                    if (body is not None or attempt or err.code not in (502, 503, 504)
+                            or err.headers.get("Retry-After") is not None):
+                        raise
+                except (TimeoutError, URLError, ConnectionError):
+                    if body is not None or attempt:
+                        raise
+                require(deadline - time.monotonic() > 0.2, "history read deadline exceeded")
+                time.sleep(0.2)
             require(len(raw) <= 256 * 1024, "history response exceeds limit")
             return parse(raw)
         except Exception as err:
@@ -85,6 +121,7 @@ class HistoryIndex:
         count = last["height"] - first["height"]
         require(0 <= count <= 8192, "unsupported ancestry range")
         current = first
+        seen = {first["hash"]}
         while current["height"] < last["height"]:
             size = min(100, last["height"] - current["height"])
             rows = self.successors(current, size)
@@ -94,9 +131,10 @@ class HistoryIndex:
                 require(
                     nxt["height"] == current["height"] + 1
                     and nxt["parent"] == current["hash"]
-                    and nxt["slot"] > current["slot"],
+                    and nxt["slot"] > current["slot"] and nxt["hash"] not in seen,
                     "discontinuous index ancestry",
                 )
+                seen.add(nxt["hash"])
                 current = nxt
         require(current == last, "canonical ancestry endpoints differ")
 
@@ -165,7 +203,9 @@ class Preprod(HistoryIndex):
         return self.get("network/eras")
 
     def api_version(self):
-        return self.get("")["version"]
+        info = self.get("")
+        require(type(info) is dict and "version" in info, "missing settlement API version")
+        return info["version"]
 
     def identity(self, opens, end):
         g = self.genesis()
@@ -176,7 +216,11 @@ class Preprod(HistoryIndex):
             "unexpected settlement genesis or stability parameter",
         )
         cp = self.block("slot/86400")
-        require(cp["hash"] == CHECKPOINT and cp["slot"] == SHELLEY_SLOT, "preprod checkpoint differs")
+        require(
+            cp["hash"] == CHECKPOINT and cp["slot"] == SHELLEY_SLOT and cp["height"] == 46
+            and self.block(46) == cp and self.block(CHECKPOINT) == cp,
+            "preprod checkpoint differs",
+        )
         eras = self.eras()
         require(isinstance(eras, list) and len(eras) <= 32, "unavailable preprod era history")
         for era in eras:
@@ -214,6 +258,20 @@ class Preprod(HistoryIndex):
             tip["slot"] >= block["slot"] and tip["height"] >= n + (K if final else 0),
             "preprod anchor has insufficient confirmations",
         )
+        if final:
+            depth = self.block(n + K)
+            require(
+                depth["height"] == n + K and canonical_order(depth, tip)
+                and self.block(tip["height"]) == tip,
+                "inconsistent canonical depth or tip",
+            )
+            self.link(block, depth)
+            current_tip = self.block("latest")
+            require(
+                canonical_order(tip, current_tip) and self.block(current_tip["height"]) == current_tip
+                and self.block(tip["height"]) == tip and self.block(n + K) == depth and self.block(n) == block,
+                "canonical history changed during finality verification",
+            )
         return {"block": block, "parent": parent, "apiVersion": version, "checkpointHash": CHECKPOINT}
 
     def acceptance(self, audit, policy, opens, cutoff, anchor):

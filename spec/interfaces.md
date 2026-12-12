@@ -261,7 +261,9 @@ two digits per byte, without a prefix. Ledger integers are nonnegative and
 bounded by 2^63−1 unless narrowed below. Lovelace, slots and POSIX milliseconds
 are integers. Public fixture JSON represents these quantities with base-10
 strings, without signs, whitespace or leading zeroes (except `"0"`). Version
-and result enums are small JSON numbers. Never round through a floating-point
+and result enums use unsigned JSON integer tokens. Zero is written `0`.
+Readers reject negative zero, fractional and exponent spellings and duplicate
+object members, including escaped spellings of the same name. Never round through a floating-point
 currency or timestamp representation.
 
 | Type | Plutus Data, in order |

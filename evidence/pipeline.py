@@ -379,7 +379,7 @@ def sign(work, event):
 
 
 def certificate_input(work, data, p, f, proofs):
-    cert = fields(parse(data), "event", "signature")
+    cert = fields(parse(data, integers_only=True), "event", "signature")
     hex_bytes(cert["signature"], 64)
     event = cert["event"]
     msg = message(p["version"], event)

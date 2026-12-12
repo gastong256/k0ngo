@@ -23,7 +23,7 @@ from formats import (
 )
 from policy_binding import applied_policy
 from profile_v2 import check_anchor_time, check_purchase_time, windows
-from settlement import CHECKPOINT, K, HistoryIndex, Preprod, anchor_identity, posix_sec, preprod_slot
+from settlement import CHECKPOINT, K, HistoryIndex, Preprod, anchor_identity, canonical_order, posix_sec, preprod_slot
 from timing import millis
 
 BYRON = "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937"
@@ -54,13 +54,6 @@ def local_endpoint(key):
         f"the isolated settlement connection {key} is unavailable",
     )
     return value
-
-
-def canonical_order(first, last):
-    if first["height"] == last["height"]:
-        return first == last
-    distance = last["height"] - first["height"]
-    return 0 < distance <= last["slot"] - first["slot"]
 
 
 def provenance(p):
@@ -111,14 +104,6 @@ class EntropyIndex(Preprod):
             else:
                 high = mid
         return self.block(high)
-
-    def identity(self, opens, end):
-        super().identity(opens, end)
-        cp = self.block(46)
-        require(
-            cp["height"] == 46 and cp["slot"] == 86400 and cp["hash"] == CHECKPOINT,
-            "wrong canonical preprod Shelley checkpoint",
-        )
 
 
 class KoiosEntropy(EntropyIndex):
