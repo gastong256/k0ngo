@@ -18,15 +18,19 @@ native scans found zero and 112 eligible slots in the covered epoch. A separate
 synthetic certificate test paid the full 20 ADA after Settings was paused and
 the ledger rejected a duplicate claim. A genuine v1 certificate requires a
 timely acceptance on canonical preprod and 2,160 successor blocks after the
-entropy block. The prospective payout and confirmed expiry gates remain open.
+entropy block. That run ended before a v1 certificate or a confirmed expiry.
 [Financial integration and CLI](off-chain/README.md) · [Native evidence commands](docs/evidence.md#local-evidence-commands) · [Gate R](docs/praos-feasibility.md) · [Contract checks](spec/invariants.md#v1-verification)
 
-For new policies the v2 interface binds isolated Yaci settlement to six
-preprod entropy successors and a 15-minute claim window. Public settlement
-requires 2,160 successors and a 24-hour window. The v2 Aiken program and Mesh
-binding are compiled and tested for both profiles. The lifecycle tests use
-synthetic ledger contexts. Prospective v2 attestation and confirmed payments
-remain open. [Versioned interfaces](spec/interfaces.md) · [Financial checks and costs](spec/invariants.md#v2-financial-verification)
+The v2 integration confirmed a full financial lifecycle on an identified
+Yaci reset. Both purchases preceded the future preprod entropy block. The
+controlled Conway pools had 0 and 124 eligible slots in epoch 5. Each 600-slot
+scan matched the Haskell schedule. After six linked preprod successors, the
+attestor certified both results. With Settings paused, Yaci paid the fixed
+beneficiary 20 ADA and rejected a duplicate claim. After the 15-minute
+claim interval, Yaci returned the positive policy’s 20 ADA to its provider.
+Public preprod settlement requires its own release, 2,160 successors
+and a 24-hour claim interval. Its financial demonstration remains pending.
+[Confirmed transactions and timings](evidence/fixture/financial-v2/measurements.json) · [Financial checks and costs](spec/invariants.md#v2-financial-verification) · [Run the financial gate](off-chain/README.md#financial-integration)
 
 ## How a policy would work
 

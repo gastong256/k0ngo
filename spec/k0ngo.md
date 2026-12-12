@@ -7,9 +7,10 @@ the explicitly identified native controlled Conway chain. Gate R verified
 historical schedules on that chain. Version 2 freezes the two settlement
 profiles for new policies.
 The project blueprint enforces all five financial transitions for the issued
-v1 program and both v2 profiles. The applied v2 scripts have been exercised
-with signed test facts and synthetic ledger contexts. [Gate R](../docs/praos-feasibility.md) ·
-[Executable interfaces](interfaces.md)
+v1 program and both v2 profiles. The isolated v2 profile has confirmed prospective purchases,
+a full payout for zero eligible slots and a positive policy’s reserve return on Yaci.
+The public preprod profile has passed applied-script checks with signed test facts
+and synthetic ledger contexts. [Confirmed Yaci transactions](../evidence/fixture/financial-v2/measurements.json) · [Gate R](../docs/praos-feasibility.md) · [Executable interfaces](interfaces.md)
 
 ## What the parties agree to
 

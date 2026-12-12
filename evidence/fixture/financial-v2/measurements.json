@@ -1,0 +1,1010 @@
+{
+  "scope": "Confirmed v2 Yaci purchases and settlements, real controlled Conway leadership and canonical preprod entropy.",
+  "implementationRevision": "07ef8b24b059d1705a0d50ba3cd01fe7c87fdc19",
+  "plan": {
+    "coveredChain": "k0ngo-native-conway",
+    "entropyChain": "preprod",
+    "epochs": [
+      5
+    ],
+    "financialBudgetSeconds": 1680,
+    "maxResets": 1,
+    "nativeBudgetSeconds": 780,
+    "poolIndices": [
+      2,
+      1
+    ],
+    "profile": 1,
+    "settlement": "yaci",
+    "slotsPerPool": 600,
+    "smallGenesisStakeFraction": "1/1000",
+    "smallModeledZeroProbability": "0.8747",
+    "version": 2
+  },
+  "releaseId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc",
+  "anchor": {
+    "anchor": {
+      "hash": "a3960a59103bfe34508c3aca8ac78397c765ad8a17f9c7b738419919075b2f70",
+      "height": 5518648,
+      "parent": "09915274b785682c6b76dee2e562a41a63cdd039edf61986cc268c03615ae608",
+      "slot": 141355453
+    },
+    "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc",
+    "nativeTx": "9bd7b31ed3b2452b9792f7952f133688324e17f30739d5e5b69c5f369031367a",
+    "observedAtMs": 1797038670082,
+    "parent": {
+      "hash": "09915274b785682c6b76dee2e562a41a63cdd039edf61986cc268c03615ae608",
+      "height": 5518647,
+      "parent": "2d1ea04cf4e5b638fdf5871171ad9ae157f20d710e9d35ca96d154d5dc3ac3e6",
+      "slot": 141355442
+    },
+    "sourceSha256": "f30d905b2ae843ca10606628fb66a52c8f8fd9ae1f0937bae963254b9e66bd75",
+    "targetSlot": 141355453
+  },
+  "cases": {
+    "small": {
+      "acceptanceBalanceChangesLovelace": {
+        "buyer": "-5731467",
+        "provider": "3000000",
+        "service": "2000000"
+      },
+      "pool": "673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e",
+      "eligible": 0,
+      "slotsChecked": 600,
+      "haskellEligibleSlots": [],
+      "purchase": {
+        "policyId": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+        "acceptanceTx": "5996a95b90d880c8c2ae5293b5f17524cb64bc042d6247bb797cd003f61f6d25",
+        "block": "a7d5be8b3c133c9657bf328cb90b229ce6808c2d99480dd11938bf36aaaf1988",
+        "slot": "2152",
+        "seed": {
+          "txHash": "851a42e5621feb230ec0cf15704b9de154e59265d080900e73422ad82476289e",
+          "outputIndex": 0
+        },
+        "acceptedMs": 1797038494000,
+        "observedAtMs": 1797038496060,
+        "cutoffMs": "1797038652000",
+        "validitySlots": [
+          "2151",
+          "2271"
+        ],
+        "activeOutputIndex": 0
+      },
+      "audit": {
+        "acceptanceTx": "5996a95b90d880c8c2ae5293b5f17524cb64bc042d6247bb797cd003f61f6d25",
+        "activeDatumCbor": "d87a9fd8799f581cdb166552b048c05063113c2910a51356b36f831be780a4258c2442f658202a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dcd8799fd8799f581c878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250ffd8799fd8799fd8799f581c60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7ffffffffd8799fd8799f581cd9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3ffd8799fd8799fd8799f581c3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92cffffffffd8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff581c673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e051b000001a267d9ba605820814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220affff",
+        "activeDatumSha256": "11bfd221dda2fec8d7085a476f26a5de206b8722bc1a25a71a340c249d1470a9",
+        "activeOutputIndex": 0,
+        "beneficiaryCbor": "d8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff",
+        "block": {
+          "hash": "a7d5be8b3c133c9657bf328cb90b229ce6808c2d99480dd11938bf36aaaf1988",
+          "height": 349,
+          "parent": "30b7ebce7284aa003cab803d8354ec5d7b3febb61d798d7641f33f52d7bffe36",
+          "slot": 2152
+        },
+        "certificateSha256": "e0e37a06e27eec7c7832e746d0779c02e29153799839d99e4c902b7955b806f7",
+        "confirmation": {
+          "anchor": {
+            "hash": "a3960a59103bfe34508c3aca8ac78397c765ad8a17f9c7b738419919075b2f70",
+            "height": 5518648,
+            "parent": "09915274b785682c6b76dee2e562a41a63cdd039edf61986cc268c03615ae608",
+            "slot": 141355453
+          },
+          "candidateFreezeMs": 1797038772000,
+          "claimFromMs": 1797038844000,
+          "claimUntilMs": 1797039744000,
+          "depth": 6,
+          "depthBlock": {
+            "hash": "2482721df21f39c9b678928a14f61a64bb4b17c64fc38c60967d86551f748e56",
+            "height": 5518654,
+            "parent": "c40eb380fc027e6a54a4e92919409e20ce12fb4527b20824c0d7063b98d74130",
+            "slot": 141355540
+          },
+          "depthCheckedAtMs": 1797038861558,
+          "entropyTargetSlot": 141355453,
+          "epochEndMs": 1797038844000,
+          "nativeInclusionMs": 1797038671500,
+          "purchaseCutoffMs": 1797038652000,
+          "tip": {
+            "hash": "28150373413ac33ab505d7c6376ee58464561fb689fe321f61ffca38247de278",
+            "height": 5518663,
+            "parent": "e8a6d0c11fbf1ee4f79a5f5b1c4715ec092aadd22caa18aa5f583e04c0575870",
+            "slot": 141355653
+          }
+        },
+        "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc",
+        "entropyByronGenesis": "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937",
+        "entropyChain": "preprod",
+        "entropyShelleyGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+        "issuedAtMs": 1797038864282,
+        "observedAtMs": 1797038496060,
+        "observedEra": {
+          "endSlot": 3000,
+          "nodePoint": {
+            "hash": "684672c8810b43c7f7873fdb6d278b965106f1315556134c6706dea00d8bb5e4",
+            "height": 351,
+            "parent": "65c5a97a62bc24c43bfcc9ca05e574a8c238946a5a5c7c20ee81be64e796be37",
+            "slot": 2154
+          },
+          "slotLengthMs": 1000,
+          "startSlot": 0,
+          "systemStartMs": 1797036342000
+        },
+        "payoutLovelace": "20000000",
+        "policyId": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+        "profile": 1,
+        "quoteUntilMs": 1797038652000,
+        "seed": {
+          "outputIndex": 0,
+          "txId": "851a42e5621feb230ec0cf15704b9de154e59265d080900e73422ad82476289e"
+        },
+        "settlementCheckpointHash": "82feb154935138cea605815a46a648bdbb6d8a25b2ec0d4215333549dab44b23",
+        "settlementGenesis": "7b9d89c31b3a84fc8d2e234a34cc512b5a08f6f120b91f9b7627bbefa2983225",
+        "stateAddress": "addr_test1wrd3ve2jkpyvq5rrzy7zjy99zdttxmurr0ncpfp93sjy9aschfgvp",
+        "templateHash": "9584527ff6cbb471662a07090bfd2c7c0425ec808f5f9f68db854fe2",
+        "validitySlots": [
+          2151,
+          2271
+        ],
+        "verifierVersion": 2
+      },
+      "terminalBalance": {
+        "tx": {
+          "hash": "cea087247c47416ff2a13abf2345418896e73c3327890d5f20890000e069ba2c",
+          "block": "209b10a78251138dfc759a7f88b83805821d3973e62681c5b666d3157313c146",
+          "slot": "2542",
+          "fees": "739884",
+          "invalidBefore": "2541",
+          "invalidAfter": "2661"
+        },
+        "beneficiaryLovelaceBefore": "0",
+        "beneficiaryLovelaceAfter": "20000000",
+        "rejectedDuplicate": "c451feb659550de0140e5b3208e993d474895f218542b9d5c069cb86d0480a85"
+      },
+      "transactions": [
+        {
+          "operation": "Funded offer",
+          "policy": {
+            "seed": {
+              "txHash": "851a42e5621feb230ec0cf15704b9de154e59265d080900e73422ad82476289e",
+              "outputIndex": 0
+            },
+            "terms": {
+              "provider": {
+                "paymentKey": "878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250",
+                "stake": {
+                  "kind": "key",
+                  "hash": "60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7"
+                }
+              },
+              "buyer": {
+                "paymentKey": "d9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3",
+                "stake": {
+                  "kind": "key",
+                  "hash": "3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92c"
+                }
+              },
+              "beneficiary": {
+                "paymentKey": "bdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512",
+                "stake": {
+                  "kind": "key",
+                  "hash": "f1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6e"
+                }
+              },
+              "epoch": "5",
+              "pool": "673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e",
+              "attestorKey": "814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220a",
+              "quoteUntilMs": "1797038652000",
+              "policyId": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+              "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc"
+            }
+          },
+          "inclusion": {
+            "hash": "0e64e059e9e90eed906998653fddc1661f232f25d83fd53b10de12e25f39988a",
+            "block": "53f059866f5d02cd95f62ade1d9a006f4cf3ade6d29af1583d0e6e1577280f9a",
+            "slot": "2149",
+            "fees": "688653",
+            "invalidBefore": "2147",
+            "invalidAfter": "2267"
+          },
+          "validity": {
+            "invalidBefore": 2147,
+            "from": 1797038489000,
+            "invalidHereafter": 2267,
+            "until": 1797038609000
+          },
+          "outputs": [
+            {
+              "index": 0,
+              "address": "addr_test1wrd3ve2jkpyvq5rrzy7zjy99zdttxmurr0ncpfp93sjy9aschfgvp",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "20000000"
+                },
+                {
+                  "unit": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f64b30",
+                  "policy_id": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+                  "asset_name": "K0",
+                  "quantity": "1"
+                }
+              ],
+              "datum": "d8799fd8799f581cdb166552b048c05063113c2910a51356b36f831be780a4258c2442f658202a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dcd8799fd8799f581c878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250ffd8799fd8799fd8799f581c60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7ffffffffd8799fd8799f581cd9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3ffd8799fd8799fd8799f581c3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92cffffffffd8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff581c673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e051b000001a267d9ba605820814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220affff"
+            },
+            {
+              "index": 1,
+              "address": "addr_test1qzrckcr8a2kymgz4xsaq65tsnvkv5wk067wh3ytqwq4my5rqguvetuw5sel2qxawa5dtfglztkn3cx5tht739w5208mssz66pj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "334311347"
+                }
+              ],
+              "datum": null
+            }
+          ]
+        },
+        {
+          "operation": "Paid acceptance",
+          "policy": {
+            "seed": {
+              "txHash": "851a42e5621feb230ec0cf15704b9de154e59265d080900e73422ad82476289e",
+              "outputIndex": 0
+            },
+            "terms": {
+              "provider": {
+                "paymentKey": "878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250",
+                "stake": {
+                  "kind": "key",
+                  "hash": "60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7"
+                }
+              },
+              "buyer": {
+                "paymentKey": "d9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3",
+                "stake": {
+                  "kind": "key",
+                  "hash": "3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92c"
+                }
+              },
+              "beneficiary": {
+                "paymentKey": "bdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512",
+                "stake": {
+                  "kind": "key",
+                  "hash": "f1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6e"
+                }
+              },
+              "epoch": "5",
+              "pool": "673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e",
+              "attestorKey": "814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220a",
+              "quoteUntilMs": "1797038652000",
+              "policyId": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+              "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc"
+            }
+          },
+          "inclusion": {
+            "hash": "5996a95b90d880c8c2ae5293b5f17524cb64bc042d6247bb797cd003f61f6d25",
+            "block": "a7d5be8b3c133c9657bf328cb90b229ce6808c2d99480dd11938bf36aaaf1988",
+            "slot": "2152",
+            "fees": "731467",
+            "invalidBefore": "2151",
+            "invalidAfter": "2271"
+          },
+          "validity": {
+            "invalidBefore": 2151,
+            "from": 1797038493000,
+            "invalidHereafter": 2271,
+            "until": 1797038613000
+          },
+          "outputs": [
+            {
+              "index": 0,
+              "address": "addr_test1wrd3ve2jkpyvq5rrzy7zjy99zdttxmurr0ncpfp93sjy9aschfgvp",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "20000000"
+                },
+                {
+                  "unit": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f64b30",
+                  "policy_id": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+                  "asset_name": "K0",
+                  "quantity": "1"
+                }
+              ],
+              "datum": "d87a9fd8799f581cdb166552b048c05063113c2910a51356b36f831be780a4258c2442f658202a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dcd8799fd8799f581c878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250ffd8799fd8799fd8799f581c60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7ffffffffd8799fd8799f581cd9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3ffd8799fd8799fd8799f581c3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92cffffffffd8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff581c673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e051b000001a267d9ba605820814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220affff"
+            },
+            {
+              "index": 1,
+              "address": "addr_test1qzrckcr8a2kymgz4xsaq65tsnvkv5wk067wh3ytqwq4my5rqguvetuw5sel2qxawa5dtfglztkn3cx5tht739w5208mssz66pj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "3000000"
+                }
+              ],
+              "datum": "d8799f02581cdb166552b048c05063113c2910a51356b36f831be780a4258c2442f6d8798000ff"
+            },
+            {
+              "index": 2,
+              "address": "addr_test1qrknelvsdp7xqng68t7tp9pzsclxv6saqprn3w0twjsggzvrphk9ztr5kk24m3rcx83q7uxtvr90umh0s0emjmv2zzqsltjp2k",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "2000000"
+                }
+              ],
+              "datum": "d8799f02581cdb166552b048c05063113c2910a51356b36f831be780a4258c2442f6d87a8000ff"
+            },
+            {
+              "index": 3,
+              "address": "addr_test1qrvlu4nzn7lck2lsh40fppjmhwhgylutlcsh7nm5luu6nveuuram2f9z2tqmwpgs2m6kznqflazg7qvzr8hk93tylykqk9cac6",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "349268533"
+                }
+              ],
+              "datum": null
+            }
+          ]
+        },
+        {
+          "operation": "Native certified payout",
+          "policy": {
+            "seed": {
+              "txHash": "851a42e5621feb230ec0cf15704b9de154e59265d080900e73422ad82476289e",
+              "outputIndex": 0
+            },
+            "terms": {
+              "provider": {
+                "paymentKey": "878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250",
+                "stake": {
+                  "kind": "key",
+                  "hash": "60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7"
+                }
+              },
+              "buyer": {
+                "paymentKey": "d9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3",
+                "stake": {
+                  "kind": "key",
+                  "hash": "3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92c"
+                }
+              },
+              "beneficiary": {
+                "paymentKey": "bdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512",
+                "stake": {
+                  "kind": "key",
+                  "hash": "f1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6e"
+                }
+              },
+              "epoch": "5",
+              "pool": "673feb9187ebf0b8d4fe32d1f8c045e8c7b04a581b8cb698b99a300e",
+              "attestorKey": "814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220a",
+              "quoteUntilMs": "1797038652000",
+              "policyId": "db166552b048c05063113c2910a51356b36f831be780a4258c2442f6",
+              "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc"
+            }
+          },
+          "inclusion": {
+            "hash": "cea087247c47416ff2a13abf2345418896e73c3327890d5f20890000e069ba2c",
+            "block": "209b10a78251138dfc759a7f88b83805821d3973e62681c5b666d3157313c146",
+            "slot": "2542",
+            "fees": "739884",
+            "invalidBefore": "2541",
+            "invalidAfter": "2661"
+          },
+          "validity": {
+            "invalidBefore": 2541,
+            "from": 1797038883000,
+            "invalidHereafter": 2661,
+            "until": 1797039003000
+          },
+          "outputs": [
+            {
+              "index": 0,
+              "address": "addr_test1qz7lunjy086uy33xe5u2uctxstrdsv9mw4wt8f6p60z02yh3jymjnkwj0nmxtlxm8wkfm8gkv70a7u678zl57gvuefhqwnd905",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "20000000"
+                }
+              ],
+              "datum": "d8799f02581cdb166552b048c05063113c2910a51356b36f831be780a4258c2442f6d87b8000ff"
+            },
+            {
+              "index": 1,
+              "address": "addr_test1qrvlu4nzn7lck2lsh40fppjmhwhgylutlcsh7nm5luu6nveuuram2f9z2tqmwpgs2m6kznqflazg7qvzr8hk93tylykqk9cac6",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "348528649"
+                }
+              ],
+              "datum": null
+            }
+          ]
+        }
+      ]
+    },
+    "large": {
+      "acceptanceBalanceChangesLovelace": {
+        "buyer": "-5731467",
+        "provider": "3000000",
+        "service": "2000000"
+      },
+      "pool": "03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4",
+      "eligible": 124,
+      "slotsChecked": 600,
+      "haskellEligibleSlots": [
+        3016,
+        3018,
+        3019,
+        3022,
+        3026,
+        3029,
+        3033,
+        3034,
+        3042,
+        3049,
+        3051,
+        3052,
+        3053,
+        3054,
+        3057,
+        3081,
+        3084,
+        3089,
+        3090,
+        3091,
+        3099,
+        3100,
+        3102,
+        3104,
+        3105,
+        3109,
+        3116,
+        3124,
+        3125,
+        3134,
+        3144,
+        3148,
+        3149,
+        3150,
+        3155,
+        3156,
+        3163,
+        3164,
+        3167,
+        3177,
+        3180,
+        3186,
+        3190,
+        3191,
+        3193,
+        3195,
+        3196,
+        3209,
+        3224,
+        3228,
+        3235,
+        3238,
+        3240,
+        3245,
+        3248,
+        3255,
+        3258,
+        3261,
+        3264,
+        3277,
+        3282,
+        3290,
+        3292,
+        3293,
+        3296,
+        3303,
+        3305,
+        3312,
+        3314,
+        3333,
+        3344,
+        3345,
+        3347,
+        3349,
+        3352,
+        3362,
+        3365,
+        3368,
+        3375,
+        3376,
+        3383,
+        3387,
+        3395,
+        3396,
+        3397,
+        3399,
+        3400,
+        3414,
+        3416,
+        3417,
+        3421,
+        3427,
+        3442,
+        3446,
+        3449,
+        3451,
+        3464,
+        3469,
+        3473,
+        3476,
+        3478,
+        3485,
+        3487,
+        3495,
+        3496,
+        3515,
+        3517,
+        3519,
+        3521,
+        3525,
+        3527,
+        3530,
+        3543,
+        3545,
+        3552,
+        3555,
+        3565,
+        3567,
+        3576,
+        3578,
+        3582,
+        3588,
+        3596,
+        3597
+      ],
+      "purchase": {
+        "policyId": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+        "acceptanceTx": "44cb576c60bc8ebe370c61676bf94e4d1232683d7e6a7df586b27954de08e484",
+        "block": "80e358f7727b6491f71f7b116ae1ebf801906e2cd6b77f142e57526d4c4d04cb",
+        "slot": "2157",
+        "seed": {
+          "txHash": "0e64e059e9e90eed906998653fddc1661f232f25d83fd53b10de12e25f39988a",
+          "outputIndex": 1
+        },
+        "acceptedMs": 1797038499000,
+        "observedAtMs": 1797038500350,
+        "cutoffMs": "1797038652000",
+        "validitySlots": [
+          "2156",
+          "2276"
+        ],
+        "activeOutputIndex": 0
+      },
+      "audit": {
+        "acceptanceTx": "44cb576c60bc8ebe370c61676bf94e4d1232683d7e6a7df586b27954de08e484",
+        "activeDatumCbor": "d87a9fd8799f581cffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb55858202a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dcd8799fd8799f581c878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250ffd8799fd8799fd8799f581c60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7ffffffffd8799fd8799f581cd9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3ffd8799fd8799fd8799f581c3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92cffffffffd8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff581c03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4051b000001a267d9ba605820814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220affff",
+        "activeDatumSha256": "a8740f99dcc62e2b446862b71b3b294ba30d92e73aa604b05d64e47278956bfb",
+        "activeOutputIndex": 0,
+        "beneficiaryCbor": "d8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff",
+        "block": {
+          "hash": "80e358f7727b6491f71f7b116ae1ebf801906e2cd6b77f142e57526d4c4d04cb",
+          "height": 354,
+          "parent": "5dfa442507406f5bed0154e70db2dd6a9a52194a819350d8209db8def9851b21",
+          "slot": 2157
+        },
+        "certificateSha256": "c0fe888402b62795b12637b16558d56fd259ba043a1dd708bfff7fa9f49305cd",
+        "confirmation": {
+          "anchor": {
+            "hash": "a3960a59103bfe34508c3aca8ac78397c765ad8a17f9c7b738419919075b2f70",
+            "height": 5518648,
+            "parent": "09915274b785682c6b76dee2e562a41a63cdd039edf61986cc268c03615ae608",
+            "slot": 141355453
+          },
+          "candidateFreezeMs": 1797038772000,
+          "claimFromMs": 1797038844000,
+          "claimUntilMs": 1797039744000,
+          "depth": 6,
+          "depthBlock": {
+            "hash": "2482721df21f39c9b678928a14f61a64bb4b17c64fc38c60967d86551f748e56",
+            "height": 5518654,
+            "parent": "c40eb380fc027e6a54a4e92919409e20ce12fb4527b20824c0d7063b98d74130",
+            "slot": 141355540
+          },
+          "depthCheckedAtMs": 1797038879794,
+          "entropyTargetSlot": 141355453,
+          "epochEndMs": 1797038844000,
+          "nativeInclusionMs": 1797038671500,
+          "purchaseCutoffMs": 1797038652000,
+          "tip": {
+            "hash": "912792293a4977534c27d0c3452eab11f131dc4751039fb8bb06c220b23a1c05",
+            "height": 5518664,
+            "parent": "28150373413ac33ab505d7c6376ee58464561fb689fe321f61ffca38247de278",
+            "slot": 141355660
+          }
+        },
+        "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc",
+        "entropyByronGenesis": "d4b8de7a11d929a323373cbab6c1a9bdc931beffff11db111cf9d57356ee1937",
+        "entropyChain": "preprod",
+        "entropyShelleyGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+        "issuedAtMs": 1797038882645,
+        "observedAtMs": 1797038500350,
+        "observedEra": {
+          "endSlot": 3000,
+          "nodePoint": {
+            "hash": "d72520a441addf693b4afd062d86a0b113c31a134e750dd14cf6aa26b113dc32",
+            "height": 355,
+            "parent": "80e358f7727b6491f71f7b116ae1ebf801906e2cd6b77f142e57526d4c4d04cb",
+            "slot": 2158
+          },
+          "slotLengthMs": 1000,
+          "startSlot": 0,
+          "systemStartMs": 1797036342000
+        },
+        "payoutLovelace": "20000000",
+        "policyId": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+        "profile": 1,
+        "quoteUntilMs": 1797038652000,
+        "seed": {
+          "outputIndex": 1,
+          "txId": "0e64e059e9e90eed906998653fddc1661f232f25d83fd53b10de12e25f39988a"
+        },
+        "settlementCheckpointHash": "82feb154935138cea605815a46a648bdbb6d8a25b2ec0d4215333549dab44b23",
+        "settlementGenesis": "7b9d89c31b3a84fc8d2e234a34cc512b5a08f6f120b91f9b7627bbefa2983225",
+        "stateAddress": "addr_test1wrl6pgvxynr7vj34v37q3wctu5lewduf88gymwdg0t4m2kq6mqmtj",
+        "templateHash": "9584527ff6cbb471662a07090bfd2c7c0425ec808f5f9f68db854fe2",
+        "validitySlots": [
+          2156,
+          2276
+        ],
+        "verifierVersion": 2
+      },
+      "terminalBalance": {
+        "tx": {
+          "hash": "87b9022a32b768196c8e76cd3aac53b75cbf2f74c4116e5ce33e67e93f2d9910",
+          "block": "78003c603edeb69e36a7a91b0ac89a70c14445658cceb346ac2f4ab0e82801e3",
+          "slot": "3403",
+          "fees": "668526",
+          "invalidBefore": "3402",
+          "invalidAfter": "3522"
+        },
+        "providerLovelaceBefore": "677622694",
+        "providerLovelaceAfter": "697622694",
+        "claimUntilMs": "1797039744000"
+      },
+      "transactions": [
+        {
+          "operation": "Funded offer",
+          "policy": {
+            "seed": {
+              "txHash": "0e64e059e9e90eed906998653fddc1661f232f25d83fd53b10de12e25f39988a",
+              "outputIndex": 1
+            },
+            "terms": {
+              "provider": {
+                "paymentKey": "878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250",
+                "stake": {
+                  "kind": "key",
+                  "hash": "60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7"
+                }
+              },
+              "buyer": {
+                "paymentKey": "d9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3",
+                "stake": {
+                  "kind": "key",
+                  "hash": "3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92c"
+                }
+              },
+              "beneficiary": {
+                "paymentKey": "bdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512",
+                "stake": {
+                  "kind": "key",
+                  "hash": "f1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6e"
+                }
+              },
+              "epoch": "5",
+              "pool": "03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4",
+              "attestorKey": "814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220a",
+              "quoteUntilMs": "1797038652000",
+              "policyId": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+              "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc"
+            }
+          },
+          "inclusion": {
+            "hash": "6a85c7e00b0137ac674588922535c55c0797acd6e07d45cbe05493a299d61601",
+            "block": "646e4b27d93a2fc8c30e3423168d3c9ec9b7817032744075f263f2cce3405175",
+            "slot": "2155",
+            "fees": "688653",
+            "invalidBefore": "2154",
+            "invalidAfter": "2274"
+          },
+          "validity": {
+            "invalidBefore": 2154,
+            "from": 1797038496000,
+            "invalidHereafter": 2274,
+            "until": 1797038616000
+          },
+          "outputs": [
+            {
+              "index": 0,
+              "address": "addr_test1wrl6pgvxynr7vj34v37q3wctu5lewduf88gymwdg0t4m2kq6mqmtj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "20000000"
+                },
+                {
+                  "unit": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb5584b30",
+                  "policy_id": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+                  "asset_name": "K0",
+                  "quantity": "1"
+                }
+              ],
+              "datum": "d8799fd8799f581cffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb55858202a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dcd8799fd8799f581c878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250ffd8799fd8799fd8799f581c60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7ffffffffd8799fd8799f581cd9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3ffd8799fd8799fd8799f581c3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92cffffffffd8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff581c03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4051b000001a267d9ba605820814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220affff"
+            },
+            {
+              "index": 1,
+              "address": "addr_test1qzrckcr8a2kymgz4xsaq65tsnvkv5wk067wh3ytqwq4my5rqguvetuw5sel2qxawa5dtfglztkn3cx5tht739w5208mssz66pj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "313622694"
+                }
+              ],
+              "datum": null
+            }
+          ]
+        },
+        {
+          "operation": "Paid acceptance",
+          "policy": {
+            "seed": {
+              "txHash": "0e64e059e9e90eed906998653fddc1661f232f25d83fd53b10de12e25f39988a",
+              "outputIndex": 1
+            },
+            "terms": {
+              "provider": {
+                "paymentKey": "878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250",
+                "stake": {
+                  "kind": "key",
+                  "hash": "60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7"
+                }
+              },
+              "buyer": {
+                "paymentKey": "d9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3",
+                "stake": {
+                  "kind": "key",
+                  "hash": "3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92c"
+                }
+              },
+              "beneficiary": {
+                "paymentKey": "bdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512",
+                "stake": {
+                  "kind": "key",
+                  "hash": "f1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6e"
+                }
+              },
+              "epoch": "5",
+              "pool": "03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4",
+              "attestorKey": "814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220a",
+              "quoteUntilMs": "1797038652000",
+              "policyId": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+              "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc"
+            }
+          },
+          "inclusion": {
+            "hash": "44cb576c60bc8ebe370c61676bf94e4d1232683d7e6a7df586b27954de08e484",
+            "block": "80e358f7727b6491f71f7b116ae1ebf801906e2cd6b77f142e57526d4c4d04cb",
+            "slot": "2157",
+            "fees": "731467",
+            "invalidBefore": "2156",
+            "invalidAfter": "2276"
+          },
+          "validity": {
+            "invalidBefore": 2156,
+            "from": 1797038498000,
+            "invalidHereafter": 2276,
+            "until": 1797038618000
+          },
+          "outputs": [
+            {
+              "index": 0,
+              "address": "addr_test1wrl6pgvxynr7vj34v37q3wctu5lewduf88gymwdg0t4m2kq6mqmtj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "20000000"
+                },
+                {
+                  "unit": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb5584b30",
+                  "policy_id": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+                  "asset_name": "K0",
+                  "quantity": "1"
+                }
+              ],
+              "datum": "d87a9fd8799f581cffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb55858202a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dcd8799fd8799f581c878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250ffd8799fd8799fd8799f581c60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7ffffffffd8799fd8799f581cd9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3ffd8799fd8799fd8799f581c3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92cffffffffd8799fd8799f581cbdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512ffd8799fd8799fd8799f581cf1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6effffffff581c03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4051b000001a267d9ba605820814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220affff"
+            },
+            {
+              "index": 1,
+              "address": "addr_test1qzrckcr8a2kymgz4xsaq65tsnvkv5wk067wh3ytqwq4my5rqguvetuw5sel2qxawa5dtfglztkn3cx5tht739w5208mssz66pj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "3000000"
+                }
+              ],
+              "datum": "d8799f02581cffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558d8798000ff"
+            },
+            {
+              "index": 2,
+              "address": "addr_test1qrknelvsdp7xqng68t7tp9pzsclxv6saqprn3w0twjsggzvrphk9ztr5kk24m3rcx83q7uxtvr90umh0s0emjmv2zzqsltjp2k",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "2000000"
+                }
+              ],
+              "datum": "d8799f02581cffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558d87a8000ff"
+            },
+            {
+              "index": 3,
+              "address": "addr_test1qrvlu4nzn7lck2lsh40fppjmhwhgylutlcsh7nm5luu6nveuuram2f9z2tqmwpgs2m6kznqflazg7qvzr8hk93tylykqk9cac6",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "344268533"
+                }
+              ],
+              "datum": null
+            }
+          ]
+        },
+        {
+          "operation": "Expired positive policy",
+          "policy": {
+            "seed": {
+              "txHash": "0e64e059e9e90eed906998653fddc1661f232f25d83fd53b10de12e25f39988a",
+              "outputIndex": 1
+            },
+            "terms": {
+              "provider": {
+                "paymentKey": "878b6067eaac4da055343a0d51709b2cca3acfd79d789160702bb250",
+                "stake": {
+                  "kind": "key",
+                  "hash": "60471995f1d4867ea01baeed1ab4a3e25da71c1a8bbafd12ba8a79f7"
+                }
+              },
+              "buyer": {
+                "paymentKey": "d9fe56629fbf8b2bf0bd5e90865bbbae827f8bfe217f4f74ff39a9b3",
+                "stake": {
+                  "kind": "key",
+                  "hash": "3ce0fbb524a252c1b7051056f5614c09ff448f018219ef62c564f92c"
+                }
+              },
+              "beneficiary": {
+                "paymentKey": "bdfe4e4479f5c24626cd38ae616682c6d830bb755cb3a741d3c4f512",
+                "stake": {
+                  "kind": "key",
+                  "hash": "f1913729d9d27cf665fcdb3bac9d9d16679fdf735e38bf4f219cca6e"
+                }
+              },
+              "epoch": "5",
+              "pool": "03516cf15454adb5599db5a9f9e7b2446988424f7a6aa724d6e842a4",
+              "attestorKey": "814a8745c4ff0ba3d884df37ecadd8f2f61320f601adf8c466309f463f20220a",
+              "quoteUntilMs": "1797038652000",
+              "policyId": "ffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558",
+              "deploymentId": "2a0e6ff4b818c052974b771f7677d03d5df1b83f139711b98cd81acccb6df0dc"
+            }
+          },
+          "inclusion": {
+            "hash": "87b9022a32b768196c8e76cd3aac53b75cbf2f74c4116e5ce33e67e93f2d9910",
+            "block": "78003c603edeb69e36a7a91b0ac89a70c14445658cceb346ac2f4ab0e82801e3",
+            "slot": "3403",
+            "fees": "668526",
+            "invalidBefore": "3402",
+            "invalidAfter": "3522"
+          },
+          "validity": {
+            "invalidBefore": 3402,
+            "from": 1797039744000,
+            "invalidHereafter": 3522,
+            "until": 1797039864000
+          },
+          "outputs": [
+            {
+              "index": 0,
+              "address": "addr_test1qzrckcr8a2kymgz4xsaq65tsnvkv5wk067wh3ytqwq4my5rqguvetuw5sel2qxawa5dtfglztkn3cx5tht739w5208mssz66pj",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "20000000"
+                }
+              ],
+              "datum": "d8799f02581cffa0a18624c7e64a35647c08bb0be53f97378939d04db9a87aebb558d87c8000ff"
+            },
+            {
+              "index": 1,
+              "address": "addr_test1qrvlu4nzn7lck2lsh40fppjmhwhgylutlcsh7nm5luu6nveuuram2f9z2tqmwpgs2m6kznqflazg7qvzr8hk93tylykqk9cac6",
+              "amount": [
+                {
+                  "unit": "lovelace",
+                  "policy_id": null,
+                  "asset_name": "lovelace",
+                  "quantity": "347860123"
+                }
+              ],
+              "datum": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "pausedSettings": {
+    "tx": "c58bcb82d3aaa7afec45b9449289aac9bf0ea6e843e704c23f41b4bcacb3d2dd",
+    "slot": 2174,
+    "settings": {
+      "policyId": "dd9764742cd498164532abe8e2c139bdcb4ada894ad17ea7c8d84eb3",
+      "tokenName": "73657474696e6773",
+      "address": "addr_test1wrwewer59n2fs9j9x2473ckp8x7ukjk6399dzl48ervyavc038v7v"
+    }
+  },
+  "settlements": {
+    "paid": [
+      "cea087247c47416ff2a13abf2345418896e73c3327890d5f20890000e069ba2c"
+    ],
+    "expired": [
+      "87b9022a32b768196c8e76cd3aac53b75cbf2f74c4116e5ce33e67e93f2d9910"
+    ]
+  },
+  "syntheticControls": {
+    "settlement": {
+      "name": "yaci",
+      "blockOneHash": "82feb154935138cea605815a46a648bdbb6d8a25b2ec0d4215333549dab44b23"
+    },
+    "fixture": "synthetic financial negative controls",
+    "cancellation": "724fd75fb52c2f08cc6d86e8837391ad11dcbd187626cd61d8b68ba1d11c9071",
+    "rejectedCompetingAcceptance": "f5d4be01f429ba2826e1c2b090b59bab71c527cb1d2885e6127e1e153e6f5abc",
+    "fundedPolicy": "259276724cbc1d50f1b63b43818a202677c10dfda9c1a491c0485d31",
+    "confirmedPayout": "cff61abb581c8332c45a9ebaaf34fcb6339408342ba3b24f6feb9f94b4acd221",
+    "beneficiaryDelta": "20000000",
+    "rejected": [
+      "shared premium",
+      "altered signature",
+      "altered context",
+      "changed beneficiary",
+      "short payout",
+      "signed positive event",
+      "duplicate claim"
+    ],
+    "pausedSettings": true
+  }
+}

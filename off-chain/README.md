@@ -5,7 +5,7 @@ operator-installed v2 pins, public release, policy and full payer address.
 For a local deployment use `--network yaci`. For the public pilot use
 `--network preprod` and its independently installed release and pins.
 
-```sh
+```bash
 release_args=(--network yaci --release release.json --pins release-pins.json --policy policy.json)
 npm run policy -- offer "${release_args[@]}" --payer "$PROVIDER" --out offer.cbor
 npm run policy -- accept "${release_args[@]}" --payer "$BUYER" --submit
@@ -98,7 +98,22 @@ To repeat just the synthetic controls and balance check, run
 `just -f devnet/Justfile test-financial-controls` after a root build. This
 uses the same ephemeral Yaci lifecycle and creates fresh spending wallets.
 
-The archived Yaci release has two timely epoch-5 purchases. Their native
+The measured v2 archive contains the release and operator pins, the raw Yaci
+genesis, the native inclusion block, both signed proof bundles, the independent
+Haskell slot lists and per-policy receipt and balance records. To replay a
+schedule after `just build-evidence`, run the following from the root with
+`pool=small` or `pool=large`.
+
+```sh
+pool=small
+case_dir="evidence/fixture/financial-v2/$pool"
+pin=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["contextSha256"])' "$case_dir/pins.json")
+evidence/build/praos verify "$case_dir/context.json" "$pin" "$case_dir/proofs.slots"
+```
+
+[Confirmed v2 measurements](../evidence/fixture/financial-v2/measurements.json) · [Release manifest](../evidence/fixture/financial-v2/release.json)
+
+The archived v1 Yaci release has two timely epoch-5 purchases. Their native
 proof bundles replay at K=0 and K=112. The observed preprod anchor had six
 successors at verification, and both acceptances were confined to Yaci.
 `just test-evidence` replays both schedules and the native metadata block.
