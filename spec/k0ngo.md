@@ -9,8 +9,8 @@ profiles for new policies.
 The project blueprint enforces all five financial transitions for the issued
 v1 program and both v2 profiles. The isolated v2 profile has confirmed prospective purchases,
 a full payout for zero eligible slots and a positive policy’s reserve return on Yaci.
-The public preprod profile has passed applied-script checks with signed test facts
-and synthetic ledger contexts. [Confirmed Yaci transactions](../evidence/fixture/financial-v2/measurements.json) · [Gate R](../docs/praos-feasibility.md) · [Executable interfaces](interfaces.md)
+The public preprod profile has two confirmed, fully funded purchases for
+covered epoch 48. Public claim and expiry remain pending. [Preprod release and transactions](../README.md#epoch-48-policies). [Confirmed Yaci transactions](../evidence/fixture/financial-v2/measurements.json) · [Gate R](../docs/praos-feasibility.md) · [Executable interfaces](interfaces.md)
 
 ## What the parties agree to
 

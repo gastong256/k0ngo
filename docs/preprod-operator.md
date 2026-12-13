@@ -67,13 +67,10 @@ are read-only checks. [Frontend release configuration](frontend.md#server-config
 
 ## Start one prospective draw
 
-Use the clean, built operator checkout for every command. Keep writable
-state and keys outside the checkout. For the V3 runner, the built worktree
-is `.local/preprod/v3-operator` and the private journal is
-`.local/preprod/v3-demo/journal.json` in the primary repository. Keep that
-worktree at its original revision. Set `K0NGO_OPERATOR_ROOT` to its absolute
-path when using the runner. Record and retain the original public manifest
-and pins from the journal for later independently configured clients.
+Keep a clean, built checkout at the revision that initialized the journal.
+Keep writable state and keys outside that checkout. Resume from the same
+revision and build artifacts. Save the public manifest and pins after the
+Settings transaction and its outputs have been confirmed.
 
 From the built checkout, create an owner-only state directory. In a dedicated
 terminal run the native producer and let it own its child processes.

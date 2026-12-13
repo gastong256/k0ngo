@@ -1,0 +1,10 @@
+{
+  "settingsTx": "38e2a3faaf94410b2f4de695e73dd1c7a1925ac7ae4d6dadbc9e1b5fed80c5ab",
+  "epoch": 48,
+  "cutoffMs": 1797176420000,
+  "claimUntilMs": 1797263012000,
+  "pools": {
+    "large": "33ad85e655b3e9987ea610871c5ec3d73235c05c44db838da200f4de",
+    "small": "78988be952c297f286af68dc6addb576a62f26ec3506f14545445e14"
+  }
+}

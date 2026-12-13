@@ -15,6 +15,42 @@ K0NGO v2 settles on Cardano preprod (network magic 1). The covered pools run on
 the separately identified native Conway chain (magic 731001). The release uses
 one authorized Ed25519 attestor.
 
+### Epoch 48 policies
+
+Two dedicated test wallets funded and accepted coverage for the two registered
+pools before the exclusive cutoff of **13 December 2026 at 15:40:20 UTC**. Each
+policy holds 20 test ADA. Each acceptance paid a tagged 3 ADA provider premium
+and a tagged 2 ADA service fee. The provider also operates the service address
+in this exercise. The buyer is the fixed beneficiary.
+
+| Applied Plutus V3 script | Preprod script address | Policy ID |
+| --- | --- | --- |
+| Typed Settings | `addr_test1wrlcpc574r4vjleeyye46vhkjmmrqut7jducazvayyss25ch90fpp` | `ff80e29ea8eac97f3921335d32f696f630717e93798e899d21210553` |
+| Small pool policy | `addr_test1wr5e9ja74xddhs4paa7vanaehwjygd02h3suvx4jdg38rnc2cywz8` | `e992cbbea99adbc2a1ef7ccecfb9bba44435eabc61c61ab26a2271cf` |
+| Large pool policy | `addr_test1wqrk9m4mwtzuvmgnty7mrvxc90pv9ld5akmxr97wrk04fygs63tfj` | `0762eebb72c5c66d13593db1b0d82bc2c2fdb4edb66197ce1d9f5491` |
+
+The operator activated Settings in [transaction 38e2a3faaf94410b2f4de695e73dd1c7a1925ac7ae4d6dadbc9e1b5fed80c5ab](https://preprod.cardanoscan.io/transaction/38e2a3faaf94410b2f4de695e73dd1c7a1925ac7ae4d6dadbc9e1b5fed80c5ab).
+
+| Pool | Funded offer | Acceptance | Acceptance slot |
+| --- | --- | --- | ---: |
+| Small | [`67e9528c953c248852c74093d07d39bdc104a2c9a115099534d68b9ba4a8c97b`](https://preprod.cardanoscan.io/transaction/67e9528c953c248852c74093d07d39bdc104a2c9a115099534d68b9ba4a8c97b) | [`7186ac195f9054576c52019e89a8eb8c8d5a77b2a392bf1c90625102a98eb4e8`](https://preprod.cardanoscan.io/transaction/7186ac195f9054576c52019e89a8eb8c8d5a77b2a392bf1c90625102a98eb4e8) | 141,490,808 |
+| Large | [`1872c0737513ac87cffad8e6bf0c5684d30d63890b1e0b75fcbfe6a265ecc0d4`](https://preprod.cardanoscan.io/transaction/1872c0737513ac87cffad8e6bf0c5684d30d63890b1e0b75fcbfe6a265ecc0d4) | [`62f187a58b172988cf0bdf83405a7dd7ce040b8a026dce29a5542026d2c3daec`](https://preprod.cardanoscan.io/transaction/62f187a58b172988cf0bdf83405a7dd7ce040b8a026dce29a5542026d2c3daec) | 141,490,944 |
+
+The claim interval ends on **14 December 2026 at 15:43:32 UTC**. Certification
+requires 2,160 linked preprod successors after the designated entropy block.
+Public payout and expiry remain pending. [Release parameters](deployment/preprod/release.json) ·
+[Release pins](deployment/preprod/pins.json) · [Public policy catalog](deployment/preprod/catalog.json) ·
+[Epoch and cutoff](deployment/preprod/pilot.json)
+
+After `just build`, run `node scripts/verify_preprod_pilot.mjs` to verify the
+five canonical transactions through public Koios. It checks the actual script
+witnesses, signatures, policy NFTs, validity bounds and attributed payments.
+
+### Reference script publication
+
+An earlier release on a different covered-chain reset published both scripts
+as CIP-33 references. These outputs can be checked independently.
+
 | Applied Plutus V3 script | Script address on preprod | Policy ID |
 | --- | --- | --- |
 | K0NGO v2 mint and spend, reference output 0 | `addr_test1wz4zu82hwd2n6yl5ekd26fk0ldf6wyf0dek6yhlpyvpgfxqsr9xhc` | `aa2e1d5773553d13f4cd9aad26cffb53a7112f6e6da25fe123028498` |
@@ -26,7 +62,7 @@ The table lists the addresses derived from the scripts themselves. Each
 funded policy has its own provider seed and script instance.
 [Preprod transaction](https://preprod.cardanoscan.io/transaction/9abb6437c2684b387c366bbafe18d328da486f8404afe7b88f1fb8723e2bcfce) ·
 [Reference outputs and seed](deployment/preprod/references.json) ·
-[Release parameters](deployment/preprod/release.json) · [Release pins](deployment/preprod/pins.json)
+[Reference publication parameters](deployment/preprod/references/release.json) · [Reference publication pins](deployment/preprod/references/pins.json)
 
 The authorized provider launched the typed Settings NFT in transaction
 `c9ebfc1d169cd2cefad6750675a89ffc25226c0cbfb0aa94730700502452bb8c`, output 0, with 4 ADA. Preprod recorded a successful script
@@ -57,8 +93,8 @@ scan matched the Haskell schedule. After six linked preprod successors, the
 attestor certified both results. With Settings paused, Yaci paid the fixed
 beneficiary 20 ADA and rejected a duplicate claim. After the 15-minute
 claim interval, Yaci returned the positive policy’s 20 ADA to its provider.
-Public preprod settlement requires its own release, 2,160 successors
-and a 24-hour claim interval. Its financial demonstration remains pending.
+The public profile uses 2,160 successors and a 24-hour claim interval.
+Its confirmed purchases are listed above.
 [Confirmed transactions and timings](evidence/fixture/financial-v2/measurements.json) · [Financial checks and costs](spec/invariants.md#v2-financial-verification) · [Run the financial gate](off-chain/README.md#financial-integration)
 [Preprod operator and read-only preflight](docs/preprod-operator.md)
 
@@ -144,7 +180,10 @@ Copy `.env.example` to `.env.local`. Set a server-side preprod provider key and
 `K0NGO_PREPROD_CONFIG` to the absolute path of the official preprod node config.
 Run **`just frontend`** and open **http://127.0.0.1:4173**. The app loads the
 public release and checks Settings on chain. Browsing works without a wallet.
-Signing requires a funded preprod CIP-30 wallet and approval in its extension.
+Open **All policies**, select an epoch 48 policy and expand **Confirmed
+transactions** to see its funding, acceptance and fees. Signing requires a
+funded preprod CIP-30 wallet and approval in its extension. New offers also
+require the registered pool’s covered-node connection.
 [Configuration and demo steps](docs/frontend.md) · [Official preprod config](https://book.world.dev.cardano.org/environments/preprod/config.json)
 
 ### Networks and credentials

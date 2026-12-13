@@ -1,0 +1,35 @@
+{
+  "deployment": {
+    "attestorKey": "ff161427a453305afeb41fbc2f81464c69f06cb1bb72801e41d1ab7345b9a6eb",
+    "checkpointHash": "ec6f04a10f9920eab1f8ec138ecc0d28de990a22c642097f048a4c6ec7c10c9d",
+    "checkpointSlot": "2",
+    "coveredReset": "f2ba1e6756edfed453584becdd12c746580cd8d0ec991860995f8ed2dda9f761",
+    "feeAddress": {
+      "paymentKey": "44cca54ff577c7e48ad5ecf3387c6ab2a0b348c4e167943bbcf8b7fa",
+      "stake": {
+        "hash": "a9e4b631b5a8254deab73b0764940f3d52bc3007351fd13503cbf1ce",
+        "kind": "key"
+      }
+    },
+    "profile": 2,
+    "settingsPolicy": "5d0452fc72465ec5160fdfd50da034a34be107dd75d2dec101c895b7",
+    "settlementCheckpointHash": "c971bfb21d2732457f9febf79d9b02b20b9a3bef12c561a78b818bcb8b35a574",
+    "settlementGenesis": "162d29c4e1cf6b8a84f2d692e67a3ac6bc7851bc3e6e4afe64d15778bed8bd86",
+    "settlementOriginMs": "1655769600000",
+    "systemStartMs": "1797148749000",
+    "templateHash": "9584527ff6cbb471662a07090bfd2c7c0425ec808f5f9f68db854fe2",
+    "version": 2
+  },
+  "deploymentId": "de25d994b09a45bddc571b36f892e0dd76303fec6b62d147988835d877300307",
+  "settings": {
+    "applyDelay": 0,
+    "authKeyHash": "44cca54ff577c7e48ad5ecf3387c6ab2a0b348c4e167943bbcf8b7fa",
+    "seedUtxo": {
+      "outputIndex": 1,
+      "txHash": "74c9e5cb573c04feada0eed7eb3be5b37dfc76ddab9371429aef94c84671f079"
+    }
+  },
+  "settlement": {
+    "name": "preprod"
+  }
+}
