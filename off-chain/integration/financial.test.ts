@@ -137,15 +137,16 @@ async function configure(r: Roles, covered: Covered, key: string, registration: 
 type Setup = Awaited<ReturnType<typeof configure>>;
 
 async function confirmed(r: Roles, prepared: Prepared, who: Role, label: string) {
-  await prepared.sign(who.wallet);
+  const signed = await prepared.sign(who.wallet);
   await prepared.submit();
   const res = await prepared.confirm();
   await until(() => r.n.fetchAddressUTxOs(who.address), us => us.some(u => u.input.txHash === prepared.body.txHash));
+  const measures = { signedBytes: signed.length / 2, exUnits: prepared.body.exUnits };
   save(join(r.recordDir, res.info.hash + ".json"), { operation: label, policy: prepared.policy, inclusion: res.info,
-    validity: prepared.body.validity, outputs: res.outputs.map(u => ({ index: u.input.outputIndex, address: u.output.address,
+    validity: prepared.body.validity, measures, outputs: res.outputs.map(u => ({ index: u.input.outputIndex, address: u.output.address,
       amount: u.output.amount, datum: u.output.plutusData ?? null })) });
   note(label, { tx: res.info.hash, block: res.info.block, slot: res.info.slot, fee: res.info.fees,
-    policy: prepared.policy.terms.policyId, validity: prepared.body.validity });
+    policy: prepared.policy.terms.policyId, validity: prepared.body.validity, ...measures });
   return res;
 }
 async function offer(r: Roles, s: Setup, pool: string, epoch: bigint, key: string) {
@@ -381,11 +382,24 @@ financial("K0NGO financial transactions on the scaffold Yaci devnet", () => {
       await s.pause();
       const results = await readWhenReady("verifications.json", 780000);
       expect(await exited).toEqual([0, null]);
+      const { inspectEvidence } = await import("../frontend/api.js");
       const paid: string[] = [], expired: string[] = [], positives: Policy[] = [];
       for (const [name, p] of Object.entries(policies)) {
-        const fact = results[name], cert = parseCertificateV2(readPublicJson(readFileSync(join(dir, name, "certificate.json")), "certificate"));
+        const fact = results[name];
+        const source = readFileSync(join(dir, name, "certificate.json"), "utf8");
+        const cert = parseCertificateV2(readPublicJson(source, "certificate"));
         expect(fact.checked).toBe(600);
         expect(cert.event.result).toBe(Number(fact.eligible > 0));
+        const evidence = await inspectEvidence(source, s.deployment, p);
+        expect(evidence).toMatchObject({
+          status: fact.eligible > 0 ? "Positive certified" : "Zero certified",
+          event: { pool: p.terms.pool, epoch: String(p.terms.epoch), digest: cert.event.evidenceDigest },
+        });
+        const other = policies[name === "small" ? "large" : "small"];
+        expect((await inspectEvidence(source, s.deployment, other)).status).toBe("Invalid");
+        note("Frontend evidence adapter verified native certificate and refused the other policy", {
+          pool: p.terms.pool, checked: fact.checked, eligible: fact.eligible, status: evidence.status,
+        });
         if (fact.outcome === "VALID_K_POSITIVE") {
           expect(cert.event.result).toBe(1);
           await expect(s.client.buildClaim(r.buyer.address, p, cert)).rejects.toThrow(/does not authorize/);

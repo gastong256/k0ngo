@@ -113,10 +113,18 @@ async function run() {
     assert.equal(claim.payments[0]?.address, beneficiary);
     assert.equal(claim.payments[0]?.amount, "20000000");
     ledger.controls.wrongAcknowledgement = true;
+    const sendsBeforeClaim = ledger.controls.sends;
     assert.equal((await submit(claim, "buyer")).status, "uncertain");
+    await assert.rejects(submit(claim, "buyer"), /preview expired/);
     await assert.rejects(buildPolicy({ action: "expire", policyId: third.id }), /may have changed/);
     const restarted = createFrontendApi(ledger.options);
-    assert.equal((await restarted.status(claim.txid)).status, "uncertain");
+    const retry = await restarted.prepare({
+      action: "claim", policyId: view.id, certificate: ledger.certificate(0), wallet: await ledger.wallet("buyer"),
+    });
+    assert.equal(retry.txid, claim.txid);
+    assert.equal((await restarted.submit(retry.token, ledger.signer("buyer")(retry.body),
+      await ledger.wallet("buyer"))).status, "uncertain");
+    assert.equal(ledger.controls.sends, sendsBeforeClaim + 1);
     await ledger.mine(claim.txid);
     assert.equal((await restarted.status(claim.txid)).status, "confirmed");
     ledger.controls.wrongAcknowledgement = false;
@@ -142,7 +150,32 @@ async function run() {
     assert.equal((await api.status(unobserved.txid)).status, "script-failed");
     console.log("API fixture passed: real Mesh offer, acceptance, cancellation, claim and expiry builders with Scalus evaluation.");
     console.log("Rejected mismatched witnesses, stale state, insufficient funds, premature settlement, malformed, cross-epoch and positive claim evidence.");
-    console.log("Observed pending, uncertain after restart, inconsistent confirmation, exact canonical outputs and terminal states.");
+    console.log("Observed pending, expired unconfirmed, inconsistent confirmation and exact outputs. Same-body retry after restart sent no duplicate.");
+
+    const transport = frontendServer(api, 0).listen(0, "127.0.0.1");
+    try {
+      await once(transport, "listening");
+      const origin = "http://127.0.0.1:" + (transport.address() as { port: number }).port;
+      const request = (body: string) => fetch(origin + "/api/prepare", {
+        method: "POST", headers: { origin, "content-type": "application/json" }, body,
+      });
+      const sends = ledger.controls.sends;
+      for (const [payload, expected] of [["{", /Invalid request JSON/], [" ".repeat(768 * 1024 + 1), /supported size/]] as const) {
+        const response = await request(payload);
+        assert.equal(response.status, 400);
+        assert.match((await response.json()).error, expected);
+      }
+      ledger.controls.outage = true;
+      const response = await fetch(origin + "/api/overview");
+      assert.equal(response.status, 503);
+      assert.match((await response.json()).error, /could not be verified/);
+      assert.equal(ledger.controls.sends, sends);
+      console.log("HTTP adapter rejected malformed and oversized requests and surfaced provider unavailability.");
+    } finally {
+      ledger.controls.outage = false;
+      transport.closeAllConnections();
+      await new Promise<void>((resolve, reject) => transport.close(error => error ? reject(error) : resolve()));
+    }
 
     if (process.argv.includes("--builders-only")) return;
 

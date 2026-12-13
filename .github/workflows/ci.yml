@@ -1,0 +1,46 @@
+name: K0NGO checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  product:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: off-chain/package-lock.json
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: evidence/go.sum
+      - uses: aiken-lang/setup-aiken@1728a4be43be099752e22d8b841706caaa6fdd88 # v1
+        with:
+          version: v1.1.24
+      - name: Install task runner and native devnet
+        run: |
+          npm install --global --no-fund --no-audit rust-just@1.59.0 @bloxbean/yaci-devkit@0.12.0
+          # The pinned Yaci release installs Cardano 11.0.1 when its test runtime starts.
+          printf '%s\n' "$HOME/.yaci-cli/cardano-node/bin" >> "$GITHUB_PATH"
+      - run: just build
+      - name: Run strict native and financial lifecycle
+        run: CARDANO_INIT_REQUIRE_DEVNET=1 just test
+      - name: Install locked Playwright Chromium
+        working-directory: off-chain
+        run: npx --no-install playwright-core install --with-deps chromium
+      - run: just test-frontend
+      - name: Check the standalone browser package
+        working-directory: off-chain
+        run: npm run test:browser

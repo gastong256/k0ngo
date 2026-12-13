@@ -66,10 +66,10 @@ This estimates risk before the schedule is known. A claim requires evidence from
 the actual epoch.
 [Cardano Blueprint on forging](https://cardano-scaling.github.io/cardano-blueprint/consensus/forging.html) · [Ouroboros Praos paper](https://eprint.iacr.org/2017/573.pdf)
 
-The v1 test quote reserves 20 ADA. At acceptance the 5 ADA premium pays
+The pilot quote reserves 20 ADA. At acceptance the 5 ADA premium pays
 3 ADA to the provider and 2 ADA to the service address. Whether premiums can
 cover payouts, operating costs and the cost of tying up the full reserve
-remains an open question.
+remains an open question. [Reproducible illustrative economics](docs/business.md)
 
 ## Development
 
@@ -82,10 +82,10 @@ placeholder. The root build generates the blueprint first.
 | Tool | Project requirement | Installation |
 | --- | --- | --- |
 | Aiken | v1.1.24. [Compiler pin](on-chain/aiken.toml) | [Release downloads](https://github.com/aiken-lang/aiken/releases/tag/v1.1.24) |
-| Node.js and npm | Node.js 22 or newer. [Package manifest](off-chain/package.json) | [Node.js downloads](https://nodejs.org/en/download) |
+| Node.js and npm | Node.js 22.12 or newer for the Vite frontend. CI uses 24.19.0. [Package manifest](off-chain/package.json) | [Node.js downloads](https://nodejs.org/en/download) |
 | Go and Python | Go 1.26.11+, Python 3.11+ and OpenSSL 3 for the local evidence CLI. [Evidence commands](docs/evidence.md#local-evidence-commands) | [Go](https://go.dev/dl/) · [Python](https://www.python.org/downloads/) |
 | `just` | 1.37.0 or newer for the root Justfile's [color constants](https://just.systems/man/en/constants.html) | [Installation packages](https://just.systems/man/en/packages.html) |
-| Yaci DevKit | Native npm CLI `@bloxbean/yaci-devkit` 0.12.x for integration on Linux x64 or macOS arm64. [Scaffold requirement](https://github.com/input-output-hk/cardano-init/blob/v0.6.1/registry/tools/yaci.toml) | [npm setup](https://devkit.yaci.xyz/getting-started/npm) |
+| Yaci DevKit | Native npm CLI `@bloxbean/yaci-devkit@0.12.0`. CI runs on Linux x64. [Installation and native tool pins](devnet/README.md#installing-yaci-devkit) | [npm setup](https://devkit.yaci.xyz/getting-started/npm) |
 
 Run these commands from the repository root.
 
@@ -98,6 +98,9 @@ Plain `just test` can skip integration if Yaci is missing. The strict command
 builds the blueprint, runs the on-chain and off-chain suites, then starts its own
 temporary devnet. It waits for the node, indexer and faucet, runs the integration
 checks and tears down the devnet on exit. Stop any persistent devnet first.
+The live financial test also starts its own covered native chain and reads
+preprod for entropy. See the [integration runbook](docs/engineering/INTEGRATION.md)
+for prerequisites, test coverage and measurement commands.
 After building, use
 `CARDANO_INIT_REQUIRE_DEVNET=1 just test-integration` for the integration phase alone.
 

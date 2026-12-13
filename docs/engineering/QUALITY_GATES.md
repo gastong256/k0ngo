@@ -1,7 +1,7 @@
 # Quality gates
 
-These are acceptance requirements for development, not a record of completed
-tests. The setup task does not run them or create a CI workflow.
+These are acceptance requirements for development. Record executed checks
+and limitations in the relevant stage handoff.
 
 | Gate | Evidence required |
 |---|---|
@@ -48,6 +48,7 @@ metadata and transaction hashes may be published; signing keys and provider
 credentials may not. A frontend provider key supplied by the runner must not
 be replaced by a developer secret embedded in a public bundle.
 
-CI should later run the same reproducible gates with devnet required and no
-production credentials. Its success must correspond to the candidate revision.
-Adding this requirements document does not create CI or establish a green run.
+The [CI workflow](../../.github/workflows/ci.yml) requires the devnet gate
+and uses public read-only preprod entropy. A workflow run only establishes
+results for the revision it tested. Record local validation and any hosted
+run separately.

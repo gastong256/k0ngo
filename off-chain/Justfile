@@ -10,24 +10,40 @@
 # spent ("Unknown transaction input"). Re-run the devnet integration test
 # before bumping either package.
 
-# Install dependencies only when needed — node_modules is missing, or
-# package.json changed since the last install. Keeps repeat runs fast and quiet
-# (no npm output at all when deps are already up to date).
-#`--no-fund --no-audit --loglevel=error` trims npm's noise when it does run.
-# Delete node_modules (or `just clean`) to force a fresh install.
-_install:
-    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+# Detect changes to either manifest and to the Node runtime. Record the stamp
+# only after npm ci succeeds so a failed install can be retried.
+install:
+    #!/bin/sh
+    set -eu
+    stamp=node_modules/.k0ngo-install
+    fingerprint=$(node <<'JS'
+    const { readFileSync } = require("node:fs");
+    const { createHash } = require("node:crypto");
+    const hash = createHash("sha256");
+    for (const file of ["package.json", "package-lock.json"]) {
+      hash.update(readFileSync(file));
+    }
+    console.log(process.version + " " + hash.digest("hex"));
+    JS
+    )
+    if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$fingerprint" ]; then
+        npm ci --no-fund --no-audit --loglevel=error
+        printf '%s\n' "$fingerprint" > "$stamp"
+    fi
 
 # Build the importable library into dist/ (JS + type declarations).
-build: _install
+build-bindings: install
     @npm run --silent build
+
+build: build-bindings
     @npm run --silent frontend:build
 
-test: _install
+# The live financial suite also feeds its native certificates to the frontend.
+test: build-bindings
     @npm run --silent test
 
 # Invoked by the devnet component for a focused replay of the synthetic financial case.
-test-financial-controls: _install
+test-financial-controls: install
     @test "${K0NGO_YACI_LIVE:-}" = 1
     @npm run --silent bundle-blueprint
     @npx --no-install vitest run --no-file-parallelism integration/financial.test.ts src/transactions.test.ts -t 'confirms cancellation|reports an unavailable balance'
@@ -43,21 +59,21 @@ test-frontend-builders: build
     @npm run --silent test:frontend -- --builders-only
 
 # Status: the loaded blueprint, env readiness and the current Settings value.
-dev: _install
+dev: install
     npm run start
 
 # Launch the Settings instance (pause_protocol = false), owned by your wallet's
 # key, and save it to settings.json. This example carries a pause flag. <delay> is the
 # minimum ms between proposing a change and applying it.
-settings-init delay="0": _install
+settings-init delay="0": install
     npx tsx src/cli.ts settings-init {{delay}}
 
 # Pause the protocol: propose pause_protocol = true, then apply it.
-pause: _install
+pause: install
     npx tsx src/cli.ts pause
 
 # Unpause the protocol: propose pause_protocol = false, then apply it.
-unpause: _install
+unpause: install
     npx tsx src/cli.ts unpause
 
 clean:

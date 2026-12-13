@@ -107,13 +107,17 @@ def collect(root, out, observer, private, boot, slot, txid, deadline, access):
         env = environment(scope)
         bundle = scope / "proofs.slots"
         pipeline_until(env, deadline, "freeze", access=access)
-        invoke(env, "prove", vrf, bundle)
-        scan, _ = invoke(env, "verify", bundle)
+        _, generate_seconds = invoke(env, "prove", vrf, bundle)
+        scan, verify_seconds = invoke(env, "verify", bundle)
+        schedule_start = time.perf_counter()
         reference = [r["slotNumber"] for r in schedule(root, i, "--current")]
+        reference_seconds = round(time.perf_counter() - schedule_start, 6)
         require(scan["slotsChecked"] == 600 and scan["eligibleSlots"] == reference,
                 "native scan differs from the Haskell schedule")
         publish(out / (name + "-scan.json"), {**scan, "haskellEligibleSlots": reference})
-        results[name] = {"outcome": scan["outcome"], "checked": 600, "eligible": len(reference)}
+        results[name] = {"outcome": scan["outcome"], "checked": 600, "eligible": len(reference),
+                         "generateSeconds": generate_seconds, "verifySeconds": verify_seconds,
+                         "referenceSeconds": reference_seconds, "bundleBytes": bundle.stat().st_size}
     for name, i in POOLS:
         scope = observer / name
         p = read_json(scope / "policy.json")

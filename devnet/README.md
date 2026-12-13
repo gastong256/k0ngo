@@ -13,14 +13,15 @@ It is a development/testing tool, never deployed, which is why it fills the
 
 | Command | What it does |
 |---|---|
-| `just test` | **Self-contained.** Spins up a throwaway devnet, runs the integration test against it, then tears it down — one command, no `just dev` first. If `yaci-devkit` isn't installed, it skips and passes (so CI without it stays green). |
+| `just test` | Starts a throwaway devnet, runs the integration suite, then tears it down. Set `CARDANO_INIT_REQUIRE_DEVNET=1` for the mandatory gate. |
 | `just dev` | Start a **persistent** devnet (for iterating on transactions with the off-chain `create`/`redeem`) and write its connection details into `../.env`. Long-running — Ctrl-C to stop. |
 | `just clean` | Stop the devnet and clear the connection details from `../.env`. |
 | `just build` | No-op (a devnet has nothing to build). |
 
 `just test` drives the devnet lifecycle in `scripts/devnet-test.sh` (start →
 wait until the chain is advancing and the faucet can fund an address → run
-`integration.test.mjs` → always tear down). `just dev` is only for interactive
+`integration.test.mjs` → run the off-chain suite → always tear down).
+`just dev` is for interactive
 work where you want a devnet to stay up.
 
 ## How off-chain connects to it
@@ -46,8 +47,16 @@ local endpoint.
 `just dev` uses the npm-distributed CLI:
 
 ```bash
-npm install -g @bloxbean/yaci-devkit
+npm install -g @bloxbean/yaci-devkit@0.12.0
 ```
+
+The full test also runs the covered native chain and Haskell schedule oracle.
+Put Cardano node 11.0.1 and CLI 11.0.0.0, both revision
+`97036a66bcf8c89f687ae57a048eecc0389977ef`, on `PATH`. Yaci 0.12.0
+installs these under `~/.yaci-cli/cardano-node/bin` on first startup.
+The strict test uses the canonical preprod node configuration from that
+distribution unless `K0NGO_PREPROD_CONFIG` is set to an equivalent trusted
+file. [Native prerequisites](../docs/engineering/INTEGRATION.md)
 
 Prefer the Docker distribution? Download it and replace the last line of the
 `dev` recipe with the devkit directory's `./bin/devkit.sh start`. See the

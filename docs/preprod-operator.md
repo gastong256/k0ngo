@@ -57,6 +57,14 @@ The timing projection is updated from the supplied `--as-of` or the current
 clock. Its `--deadline` is a reporting bound. It cannot affect validity,
 finality or the drawing rule.
 
+Retain the source revision with preflight output and deployment artifacts.
+`git rev-parse HEAD` identifies the checkout and `git status --porcelain`
+verifies tracked source cleanliness. The journal records the build hashes
+and deployment pins used for actual operations. Use the confirmed Settings
+transaction receipt to corroborate the configured NFT and the public manifest
+before wiring the frontend. The preflight preview and its balance report
+are read-only checks. [Frontend release configuration](frontend.md#server-configuration)
+
 ## Start one prospective draw
 
 Use the clean, built operator checkout for every command. Keep writable
