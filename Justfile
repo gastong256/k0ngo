@@ -44,6 +44,16 @@ test-evidence:
 test-preprod-operator:
     python3 -B -m unittest discover -s scripts -p test_k0ngo_preprod.py
 
+# --- Preprod frontend ---
+frontend: build-on-chain
+    @just -f off-chain/Justfile frontend
+
+test-frontend: build-on-chain
+    @just -f off-chain/Justfile test-frontend
+
+test-frontend-builders: build-on-chain
+    @just -f off-chain/Justfile test-frontend-builders
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-evidence
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
@@ -51,7 +61,7 @@ build: build-on-chain build-off-chain build-evidence
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-evidence test-preprod-operator test-integration
+test: build-on-chain test-on-chain test-off-chain test-frontend-builders test-evidence test-preprod-operator test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:

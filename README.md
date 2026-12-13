@@ -106,6 +106,13 @@ Component targets include `just build-on-chain`, `just test-on-chain`,
 to list that component's recipes. `just clean` removes build artifacts, stops the
 devnet and clears its connection settings.
 
+### Preprod browser app
+
+Run `just frontend` and open the loopback URL. The app can verify the
+preprod provider before a deployment is available. Supply the public release,
+independently obtained pins and a test-only preprod CIP-30 wallet to operate a
+confirmed deployment. [Configuration and operator steps](docs/frontend.md)
+
 ### Networks and credentials
 
 For manual work, `just -f devnet/Justfile dev` starts a persistent local node and

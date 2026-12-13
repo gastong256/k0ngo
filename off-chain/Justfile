@@ -21,6 +21,7 @@ _install:
 # Build the importable library into dist/ (JS + type declarations).
 build: _install
     @npm run --silent build
+    @npm run --silent frontend:build
 
 test: _install
     @npm run --silent test
@@ -30,6 +31,16 @@ test-financial-controls: _install
     @test "${K0NGO_YACI_LIVE:-}" = 1
     @npm run --silent bundle-blueprint
     @npx --no-install vitest run --no-file-parallelism integration/financial.test.ts src/transactions.test.ts -t 'confirms cancellation|reports an unavailable balance'
+
+# Local preprod frontend and browser checks use the central bundled blueprint.
+frontend: build
+    @npm run --silent frontend:start
+
+test-frontend: build
+    @npm run --silent test:frontend
+
+test-frontend-builders: build
+    @npm run --silent test:frontend -- --builders-only
 
 # Status: the loaded blueprint, env readiness and the current Settings value.
 dev: _install
@@ -50,4 +61,4 @@ unpause: _install
     npx tsx src/cli.ts unpause
 
 clean:
-    @rm -rf node_modules dist
+    @rm -rf node_modules dist frontend/dist
