@@ -166,7 +166,7 @@ function App() {
   const [wallet, setWallet] = useState<WalletView>();
   const [walletStale, setWalletStale] = useState(false);
   const [walletName, setWalletName] = useState("");
-  const [tab, setTab] = useState<"offers" | "all" | "mine">("offers");
+  const [tab, setTab] = useState<"offers" | "all" | "mine">("all");
   const [selected, setSelected] = useState("");
   const [imported, setImported] = useState<Locator>();
   const [importView, setImportView] = useState<PolicyView>();
@@ -516,8 +516,8 @@ function App() {
           <button className="primary" disabled={busy}>Review funding</button>
         </form>}
         <div className="tabs" aria-label="Policy views">
-          <button aria-pressed={tab === "offers"} onClick={() => setTab("offers")}>Available offers <span>{offers.length}</span></button>
           <button aria-pressed={tab === "all"} onClick={() => setTab("all")}>All policies <span>{policies.length}</span></button>
+          <button aria-pressed={tab === "offers"} onClick={() => setTab("offers")}>Available offers <span>{offers.length}</span></button>
           <button aria-pressed={tab === "mine"} onClick={() => setTab("mine")}>My policies <span>{owned.length}</span></button>
         </div>
         {display.length ? <div className="policy-list">

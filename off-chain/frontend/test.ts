@@ -329,7 +329,8 @@ async function run() {
       const narrow = await browser.newPage({ viewport: { width: 360, height: 840 } });
       await narrow.goto(endpoint);
       await narrow.getByRole("heading", { name: "Cover a zero-slot epoch." }).waitFor();
-      await narrow.getByRole("button", { name: "All policies 2" }).click();
+      const publicCatalog = narrow.getByRole("button", { name: "All policies 2" });
+      assert.equal(await publicCatalog.getAttribute("aria-pressed"), "true");
       await narrow.getByRole("button", { name: /Epoch 5.*Cancelled/ }).click();
       await narrow.getByText("Confirmed transactions", { exact: true }).click();
       await narrow.getByText(cancelled.txid, { exact: true }).first().waitFor();

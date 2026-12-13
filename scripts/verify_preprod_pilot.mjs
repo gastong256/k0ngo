@@ -68,7 +68,11 @@ async function main() {
   const [release, pins, pilot, catalog] = await Promise.all([
     load("release").then(s => readPublicJson(s, "release")), load("pins").then(s => readPublicJson(s, "pins")),
     load("pilot").then(s => readPublicJson(s, "deployment")),
-    load("catalog").then(s => readPublicJson(`{"locators":${s}}`, "release").locators),
+    load("catalog").then(s => {
+      const envelope = readPublicJson(`{"locators":${s}}`, "release");
+      exactFields(envelope, ["locators"]);
+      return envelope.locators;
+    }),
   ]);
   exactFields(pilot, ["settingsTx", "epoch", "cutoffMs", "claimUntilMs", "pools"]);
   exactFields(pilot.pools, ["small", "large"]);
