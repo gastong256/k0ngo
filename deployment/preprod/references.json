@@ -1,0 +1,22 @@
+{
+  "txid": "9abb6437c2684b387c366bbafe18d328da486f8404afe7b88f1fb8723e2bcfce",
+  "seed": {
+    "outputIndex": 2,
+    "txHash": "74c9e5cb573c04feada0eed7eb3be5b37dfc76ddab9371429aef94c84671f079"
+  },
+  "holder": "addr_test1vzfdhmtcszv8nnww3xq0kqrastd5qedfj828s77enju49ks9l8xkm",
+  "scripts": [
+    {
+      "address": "addr_test1wz4zu82hwd2n6yl5ekd26fk0ldf6wyf0dek6yhlpyvpgfxqsr9xhc",
+      "index": 0,
+      "lovelace": "41949230",
+      "policyId": "aa2e1d5773553d13f4cd9aad26cffb53a7112f6e6da25fe123028498"
+    },
+    {
+      "address": "addr_test1wpwsg5huwfr9a3gkpl0a2rdqxj35hcg8m46a9hkpq8yftdc7ra6w9",
+      "index": 1,
+      "lovelace": "12520550",
+      "policyId": "5d0452fc72465ec5160fdfd50da034a34be107dd75d2dec101c895b7"
+    }
+  ]
+}

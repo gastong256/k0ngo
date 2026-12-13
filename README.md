@@ -9,6 +9,30 @@ would help the operator meet those costs. A pool that misses an eligible slot ca
 also finish the epoch with zero blocks and zero rewards. Such an epoch falls outside
 the coverage. The payment is agreed in advance and can differ from the operator's loss.
 
+## Preprod deployment
+
+K0NGO v2 settles on Cardano preprod (network magic 1). The covered pools run on
+the separately identified native Conway chain (magic 731001). The release uses
+one authorized Ed25519 attestor.
+
+| Applied Plutus V3 script | Script address on preprod | Policy ID |
+| --- | --- | --- |
+| K0NGO v2 mint and spend, reference output 0 | `addr_test1wz4zu82hwd2n6yl5ekd26fk0ldf6wyf0dek6yhlpyvpgfxqsr9xhc` | `aa2e1d5773553d13f4cd9aad26cffb53a7112f6e6da25fe123028498` |
+| ContractsLibrary typed Settings, reference output 1 | `addr_test1wpwsg5huwfr9a3gkpl0a2rdqxj35hcg8m46a9hkpq8yftdc7ra6w9` | `5d0452fc72465ec5160fdfd50da034a34be107dd75d2dec101c895b7` |
+
+Transaction `9abb6437c2684b387c366bbafe18d328da486f8404afe7b88f1fb8723e2bcfce` published both CIP-33 references in block 5,524,703,
+slot 141490241. The reference outputs sit at the publisher’s key address.
+The table lists the addresses derived from the scripts themselves. Each
+funded policy has its own provider seed and script instance.
+[Preprod transaction](https://preprod.cardanoscan.io/transaction/9abb6437c2684b387c366bbafe18d328da486f8404afe7b88f1fb8723e2bcfce) ·
+[Reference outputs and seed](deployment/preprod/references.json) ·
+[Release parameters](deployment/preprod/release.json) · [Release pins](deployment/preprod/pins.json)
+
+To reproduce the check, run `just build` and then
+`node scripts/verify_preprod_deployment.mjs`. The verifier compares the
+applied blueprint and library script bytes with the public transaction CBOR.
+It checks block membership and both current unspent references using Koios.
+
 ## Project status
 
 The v1 Aiken contract and MeshJS CLI support funded offers, acceptance,
@@ -111,10 +135,12 @@ devnet and clears its connection settings.
 
 ### Preprod browser app
 
-Run `just frontend` and open the loopback URL. The app can verify the
-preprod provider before a deployment is available. Supply the public release,
-independently obtained pins and a test-only preprod CIP-30 wallet to operate a
-confirmed deployment. [Configuration and operator steps](docs/frontend.md)
+Copy `.env.example` to `.env.local`. Set a server-side preprod provider key and
+`K0NGO_PREPROD_CONFIG` to the absolute path of the official preprod node config.
+Run **`just frontend`** and open **http://127.0.0.1:4173**. The app loads the
+public release and checks Settings on chain. Browsing works without a wallet.
+Signing requires a funded preprod CIP-30 wallet and approval in its extension.
+[Configuration and demo steps](docs/frontend.md) · [Official preprod config](https://book.world.dev.cardano.org/environments/preprod/config.json)
 
 ### Networks and credentials
 
