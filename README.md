@@ -36,9 +36,17 @@ The operator activated Settings in [transaction 38e2a3faaf94410b2f4de695e73dd1c7
 | Small | [`67e9528c953c248852c74093d07d39bdc104a2c9a115099534d68b9ba4a8c97b`](https://preprod.cardanoscan.io/transaction/67e9528c953c248852c74093d07d39bdc104a2c9a115099534d68b9ba4a8c97b) | [`7186ac195f9054576c52019e89a8eb8c8d5a77b2a392bf1c90625102a98eb4e8`](https://preprod.cardanoscan.io/transaction/7186ac195f9054576c52019e89a8eb8c8d5a77b2a392bf1c90625102a98eb4e8) | 141,490,808 |
 | Large | [`1872c0737513ac87cffad8e6bf0c5684d30d63890b1e0b75fcbfe6a265ecc0d4`](https://preprod.cardanoscan.io/transaction/1872c0737513ac87cffad8e6bf0c5684d30d63890b1e0b75fcbfe6a265ecc0d4) | [`62f187a58b172988cf0bdf83405a7dd7ce040b8a026dce29a5542026d2c3daec`](https://preprod.cardanoscan.io/transaction/62f187a58b172988cf0bdf83405a7dd7ce040b8a026dce29a5542026d2c3daec) | 141,490,944 |
 
+The covered-chain scan checked every one of the 600 slots in epoch 48 for each
+purchased policy. The small pool had **0** eligible slots and the large pool
+had **126**. Both lists matched the native Haskell leadership schedules. The
+covered-chain transaction at slot 27,662 carried the entropy from preprod block
+5,524,836. Run `just test-evidence` after `just build` to replay the two proof
+bundles, match the purchased policies and verify the native block's metadata.
+[Public proof bundles and measured schedules](evidence/fixture/preprod-48) · [Preprod entropy block](https://preprod.cardanoscan.io/block/b58c4244a645e5d211b22c6790623a0ef68dd11fd770ab6fffe2afd102402a0b)
+
 The claim interval ends on **14 December 2026 at 15:43:32 UTC**. Certification
 requires 2,160 linked preprod successors after the designated entropy block.
-Public payout and expiry remain pending. [Release parameters](deployment/preprod/release.json) ·
+The authorized event certificate, public payout and expiry remain pending. [Release parameters](deployment/preprod/release.json) ·
 [Release pins](deployment/preprod/pins.json) · [Public policy catalog](deployment/preprod/catalog.json) ·
 [Epoch and cutoff](deployment/preprod/pilot.json)
 

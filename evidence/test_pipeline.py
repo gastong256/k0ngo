@@ -112,6 +112,47 @@ class Attestation(unittest.TestCase):
                 self.assertEqual(purchase["native"]["attestExit"], 3)
                 self.assertFalse((case / "certificate.json").exists())
 
+    def test_preprod_epoch_48_purchased_policies_and_unsigned_native_proofs(self):
+        archive = HERE / "fixture/preprod-48"
+        public = HERE.parent / "deployment/preprod"
+        release = parse((public / "release.json").read_bytes())
+        pilot = parse((public / "pilot.json").read_bytes())
+        catalog = parse((public / "catalog.json").read_bytes())
+        record = parse((archive / "measurement.json").read_bytes())
+        self.assertEqual(record["deploymentId"], release["deploymentId"])
+        self.assertEqual(record["epoch"], pilot["epoch"])
+        inclusion = record["nativeInclusion"]
+        block = native("native-block", data=bytes.fromhex(inclusion["blockCbor"]))
+        anchor = record["preprodAnchor"]
+        self.assertEqual(block["slot"], inclusion["slot"])
+        self.assertEqual(block["anchors"][inclusion["txId"]], anchor["hash"])
+        shutil.copyfile(public / "pins.json", self.scope / "release-pins.json")
+        for name, count in (("small", 0), ("large", 126)):
+            with self.subTest(pool=name):
+                case = archive / name
+                policy = parse((case / "policy.json").read_bytes())
+                purchase = record["pools"][name]
+                locator, = [entry for entry in catalog if entry["transactions"] == [purchase["acceptanceTx"]]]
+                self.assertEqual(policy["pool"], locator["policy"]["quote"]["pool"])
+                self.assertEqual(policy["pool"], pilot["pools"][name])
+                self.assertEqual(policy["epoch"], str(pilot["epoch"]))
+                self.assertEqual(policy["deployment"], release["deployment"])
+                seed = locator["policy"]["seed"]
+                self.assertEqual(applied_policy(policy, {"txId": seed["txHash"], "outputIndex": seed["outputIndex"]}),
+                                 purchase["policyId"])
+                observation = parse((case / "observation.json").read_bytes())
+                self.assertEqual(observation["settlement"], "preprod")
+                self.assertEqual(observation["preprodAnchor"]["block"], anchor)
+                self.assertEqual(observation["coveredHistory"]["inclusion"]["hash"], block["hash"])
+                shutil.copyfile(case / "policy.json", self.scope / "policy.json")
+                for member in ("context.json", "observation.json", "pins.json"):
+                    shutil.copyfile(case / member, self.scope / "frozen" / member)
+                result = self.command("import", case)
+                self.assertEqual(result["eligibleSlots"], purchase["eligibleSlotsHaskell"])
+                self.assertEqual((result["slotsChecked"], len(result["eligibleSlots"])), (600, count))
+                self.assertEqual(result["outcome"], "VALID_K_POSITIVE" if count else "VALID_K_ZERO")
+                self.assertNotIn("certificateSha256", result)
+
     def test_both_full_scans_certificates_and_portable_archives(self):
         measured = parse((CASES / "measurements.json").read_bytes())["cases"]
         for name, want in (("small", "VALID_K_ZERO"), ("large", "VALID_K_POSITIVE")):
