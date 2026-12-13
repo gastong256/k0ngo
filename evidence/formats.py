@@ -124,6 +124,11 @@ def create_file(path, data):
         os.link(f.name, path)
 
 
+def tool_environment():
+    """Local executables need tool discovery. All protocol inputs are explicit."""
+    return {"PATH": os.environ.get("PATH", os.defpath)}
+
+
 def command(args, *, data=None, limit=16384, cwd=None, pass_fds=()):
     # Only bounded, public results leave the child. A key/parser/provider error
     # may contain credentials or an authenticated URL, so discard raw stderr.
@@ -134,6 +139,7 @@ def command(args, *, data=None, limit=16384, cwd=None, pass_fds=()):
         with subprocess.Popen(
             args,
             cwd=cwd,
+            env=tool_environment(),
             stdin=source,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

@@ -11,10 +11,8 @@ export function nodeRegistration(node: string, boot: string): RegistrationReader
     if (!node || !/^(0|[1-9][0-9]*)$/.test(boot)) throw new Error("Configure the covered node and its immutable boot slot");
     const script = process.env.K0NGO_REGISTRATION_CLI || fileURLToPath(new URL("../../evidence/registration.py", import.meta.url));
     const bech32 = resolvePoolId(pool);
-    // Registration queries only the covered node. The settlement endpoint may contain a credential.
-    const env = { ...process.env };
-    for (const name of ["INDEXER_URL", "DEMETER_API_KEY", "K0NGO_PREPROD_PROJECT_ID", "K0NGO_TEST_PREPROD_ENV_FILE",
-      "K0NGO_TEST_WALLET", "K0NGO_ATTESTOR_KEY"]) delete env[name];
+    // The covered-chain helper receives its inputs as arguments and locates cardano-cli on PATH.
+    const env = { PATH: process.env.PATH };
     const { stdout } = await promisify(execFile)("python3", ["-B", script, node, boot, deployment.coveredReset,
       String(deployment.checkpointSlot), deployment.checkpointHash, String(deployment.systemStartMs), bech32],
     { env, timeout: 12000, maxBuffer: 8192 }).catch(() => { throw new Error("Cannot establish pool registration on the covered lineage"); });

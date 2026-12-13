@@ -35,7 +35,12 @@ file is an owner-only Ed25519 PEM. A wrapper that provides `DEMETER_API_KEY`
 directly can omit `K0NGO_PREPROD_ENV_FILE`. Publish only the public node
 configuration, public addresses and explicit release data. Python sends the
 credential to the fixed Demeter preprod history origin as `project_id`.
-Mesh uses the preprod credential hostname. Keep these settings out of Yaci
+Mesh uses the preprod credential hostname. The operator consumes the wrapper
+settings before reading the journal and checks the recorded build hashes before
+running its deployment codec. Local tools receive only the executable search
+path. Mesh and authenticated evidence operations receive their own provider
+credentials, and the operator supplies wallet and attestor paths by role and
+operation. Keep these settings out of Yaci
 test environments and browser configuration. [Demeter authentication](https://demeter.run/docs/blockfrost)
 
 Preflight checks the canonical checkpoint, current tip and one predecessor

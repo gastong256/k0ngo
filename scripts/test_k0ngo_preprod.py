@@ -1,12 +1,16 @@
 """Recovery scenarios over disposable journals and an instrumented command bridge."""
 
 from copy import deepcopy
+import json
+import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import k0ngo_preprod as operator
+import formats
 
 
 class Ledger:
@@ -209,7 +213,7 @@ class Recovery(unittest.TestCase):
     def test_tick_emits_runner_report_when_disabled(self):
         with patch.object(operator, "inspect_state"), patch.object(operator.Bridge, "from_state") as bridge:
             bridge.return_value.wallets = {}
-            operator.advance(self.path, self.result, True)
+            operator.advance(self.path, self.result, True, {})
         got = operator.read(self.result)
         self.assertEqual(set(got), {"format", "deployment_id", "status", "reason", "evidence",
                                     "next_check_utc", "claim_until_utc"})
@@ -226,7 +230,7 @@ class Recovery(unittest.TestCase):
         with patch.object(operator, "revision", return_value=self.s["operator_revision"]), \
              patch.object(operator, "windows", return_value=self.s["windows"]), \
              patch.object(operator.Bridge, "from_state") as bridge:
-            operator.advance(self.path, self.result, False)
+            operator.advance(self.path, self.result, False, {})
         self.assertEqual(operator.read(self.result)["status"], "BLOCKED")
         bridge.assert_not_called()
 
@@ -238,6 +242,162 @@ class Recovery(unittest.TestCase):
         self.assertEqual(got["nativeE2UntilUtc"], operator.utc(t + 72000))
         self.assertEqual(got["claimHeadroomSeconds"], 17220)
         self.assertFalse(got["firstExpiryFitsDeadline"])
+
+
+class WrappedCommands(unittest.TestCase):
+    """Use disposable journal data and executable probes in place of external services."""
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.journal = self.root / "journal.json"
+        self.result = self.root / "result.json"
+        fixture = operator.EVIDENCE / "fixture/v2/preprod"
+        self.pins = operator.read(fixture / "release-pins.json")
+        deployment = operator.read(fixture / "small/policy.json")["deployment"]
+        pools = {name: operator.read(fixture / name / "policy.json")["pool"] for name in ("small", "large")}
+        config = self.root / "config.json"
+        config.write_text("{}")
+        wallets = {role: str(self.root / role) for role in ("provider", "buyer")}
+        for wallet in wallets.values():
+            Path(wallet).touch(mode=0o600)
+        self.key = "inert-demeter-marker"
+        self.wrapper = {
+            "PATH": str(self.root) + os.pathsep + os.environ.get("PATH", os.defpath),
+            "DEMETER_API_KEY": self.key, "K0NGO_PREPROD_PROJECT_ID": self.key,
+            "INDEXER_URL": f"https://{self.key}.invalid",
+            "K0NGO_BUYER_WALLET": wallets["buyer"], "K0NGO_PROVIDER_WALLET": wallets["provider"],
+            "K0NGO_PREPROD_CONFIG": str(config), "K0NGO_ATTESTOR_KEY": str(self.root / "attestor"),
+            "K0NGO_TEST_WALLET": wallets["provider"], "MNEMONIC": "inert", "UNRELATED_PRIVATE_SETTING": "inert",
+        }
+        self.revision = "12" * 20
+        codec = self.probe("praos", "assert sys.argv[1] == 'v2-deployment-id'\n"
+                           f"print(json.dumps({self.pins['deploymentId']!r}))")
+        binary = patch.object(formats, "BINARY", codec)
+        binary.start()
+        self.addCleanup(binary.stop)
+        # Compute the fixture's clock without recording a wrapped invocation.
+        with patch("profile_v2.deployment_id", return_value=self.pins["deploymentId"]):
+            windows = operator.windows(deployment, 32)
+        self.state = {
+            "format": 1, "deployment_id": self.pins["deploymentId"], "pins": self.pins,
+            "operator_revision": self.revision, "runtime_sha256": {"codec": "pinned fixture"},
+            "phase": "capture", "worker_enabled": False, "pending_tx": None, "precommit": {"epoch": 32, "pools": pools},
+            "release": {"deployment": deployment, "deploymentId": self.pins["deploymentId"], "settlement": {"name": "preprod"}},
+            "budget": {"maxGrossLovelace": operator.BUDGET, "maxProspectivePolicies": 2, "committedLovelace": 0},
+            "events": {n: {"pool": pool, "scope": str(self.root / (n + "-event")), "receipts": {}} for n, pool in pools.items()},
+            "windows": windows, "claim_until_utc": operator.utc(windows["claimUntil"]),
+            "paths": {"operator": str(operator.ROOT), "native": str(self.root), "wallets": wallets,
+                      "config": str(config), "config_sha256": operator.sha(config), "attestor": None, "credential": None},
+        }
+
+    def probe(self, name, body):
+        path = self.root / name
+        path.write_text(f"#!{sys.executable}\nimport json, os, sys\nfrom pathlib import Path\n"
+                        "with Path(__file__).with_suffix('.observed').open('a') as log:\n"
+                        "    print(json.dumps(sorted(os.environ)), file=log)\n" + body + "\n")
+        path.chmod(0o700)
+        return path
+
+    def observed(self, name):
+        return [set(json.loads(line)) & (self.wrapper.keys() - {"PATH"})
+                for line in (self.root / (name + ".observed")).read_text().splitlines()]
+
+    def invoke(self, command):
+        operator.atomic(self.journal, operator.encoded(self.state))
+
+        def runtime():
+            # Wrapper credentials have already been taken out of the process environment.
+            self.assertFalse((self.wrapper.keys() - {"PATH", "UNRELATED_PRIVATE_SETTING"}) & os.environ.keys())
+            return {"codec": "pinned fixture"}
+
+        argv = ["k0ngo_preprod.py", command, "--journal", str(self.journal), "--result", str(self.result)]
+        with (patch.dict(os.environ, self.wrapper, clear=True), patch.object(sys, "argv", argv),
+              patch.object(operator.signal, "alarm"), patch.object(operator.signal, "signal"), patch.object(os, "umask"),
+              patch.object(operator, "revision", return_value=self.revision), patch.object(operator, "runtime_pins", runtime),
+              patch.object(operator, "now_ms", return_value=self.state["windows"]["cutoff"] + 15_000)):
+            self.assertEqual(operator.main(), 0)
+        return operator.read(self.result)
+
+    def test_wrapped_tick_reconciles_with_provider_access_but_codec_receives_no_markers(self):
+        self.state.update(phase="settlement", worker_enabled=True, roles={"buyer": "fixture-buyer"})
+        self.state["precommit"]["bootSlot"] = 6
+        self.state["pending_tx"] = {
+            "txid": "aa" * 32, "signed": "ff", "payer": "fixture-buyer", "action": "claim",
+            "invalidBefore": 100, "invalidHereafter": 240, "attempts": 1,
+            "inputs": [{"txHash": "ab" * 32, "outputIndex": 0}], "collateral": [], "references": [],
+            "feeLovelace": "200000", "grossLovelace": "1000000",
+        }
+        self.probe("node", f"assert os.environ['DEMETER_API_KEY'] == {self.key!r}\n"
+                   "assert json.load(sys.stdin)['action'] == 'status'\n"
+                   "print(json.dumps({'status': 'missing', 'tip': 250}))")
+        report = self.invoke("tick")
+        self.assertEqual(report["status"], "UNCERTAIN_TX")
+        self.assertIn("near or past expiry", report["reason"])
+        self.assertEqual(self.observed("praos"), [set(), set()])
+        self.assertEqual(self.observed("node"), [{"DEMETER_API_KEY", "K0NGO_PREPROD_CONFIG"}])
+        self.assertEqual(operator.read(self.journal), self.state)
+        self.assertNotIn(self.key, self.result.read_text() + self.journal.read_text())
+
+    def test_wrapped_advance_capture_keeps_settlement_credentials_out_of_covered_cli(self):
+        entry = self.state["events"]["small"]
+        entry.update(receipts={"accept": {"txid": "ac" * 32}}, policy={"seed": {"txHash": "ab" * 32, "outputIndex": 0}})
+        self.state["anchor"] = {"anchor": {"hash": "ae" * 32}}
+        path = self.root / "anchor.tx"
+        path.write_bytes(b"inert fixture")
+        self.state["native_pending"] = {"txid": "ad" * 32, "signed_path": str(path),
+                                        "sha256": operator.sha(path), "attempts": 0}
+        (self.root / "db/immutable").mkdir(parents=True)
+        self.probe("cardano-cli", "assert sys.argv[1:4] == ['conway', 'transaction', 'submit']\n"
+                   "assert sys.argv[sys.argv.index('--testnet-magic') + 1] == '731001'")
+        self.assertIn("native anchor's immutable inclusion", self.invoke("advance")["reason"])
+        self.assertEqual(self.observed("praos"), [set(), set()])
+        self.assertEqual(self.observed("cardano-cli"), [set()])
+        pending = operator.read(self.journal)["native_pending"]
+        self.assertEqual((pending["attempts"], pending["txid"]), (1, self.state["native_pending"]["txid"]))
+
+    def test_runtime_pin_mismatch_stops_before_codec(self):
+        self.state["runtime_sha256"] = {}
+        self.assertEqual(self.invoke("tick")["status"], "BLOCKED")
+        self.assertFalse((self.root / "praos.observed").exists())
+
+    def test_restarted_operator_preserves_the_pinned_wallets_and_credential_source(self):
+        file = self.root / "provider.env"
+        file.write_text('DEMETER_API_KEY="inert-journal-key"')
+        file.chmod(0o600)
+        self.state["paths"]["credential"] = str(file)
+        with patch.dict(os.environ, self.wrapper, clear=True):
+            settings = operator.take_operator_settings()
+            bridge = operator.Bridge.from_state(self.state, settings)
+            self.assertEqual(bridge.access().for_url(operator.DEMETER), "inert-journal-key")
+            file.unlink()
+            with self.assertRaises(operator.Unavailable):
+                bridge.access()
+            settings["K0NGO_BUYER_WALLET"] = self.wrapper["K0NGO_PROVIDER_WALLET"]
+            with self.assertRaisesRegex(operator.Unavailable, "runner wallet path differs"):
+                operator.Bridge.from_state(self.state, settings)
+
+    def test_bridge_grants_pipeline_and_mesh_only_each_operations_inputs(self):
+        with patch.dict(os.environ, self.wrapper, clear=True):
+            bridge = operator.Bridge.environment(operator.take_operator_settings())
+            with patch.object(operator, "child", return_value=(0, b"{}")) as child:
+                for action in ("anchor", "freeze", "attest", "prove", "verify"):
+                    bridge.pipeline(self.root, action)
+                    expected = {"PATH": self.wrapper["PATH"], "K0NGO_AUTHORITY": str(self.root)}
+                    if action in ("anchor", "freeze", "attest"):
+                        expected["K0NGO_PREPROD_PROJECT_ID"] = self.key
+                    if action == "attest":
+                        expected["K0NGO_ATTESTOR_KEY"] = self.wrapper["K0NGO_ATTESTOR_KEY"]
+                    self.assertEqual(child.call_args.kwargs["env"], expected)
+                for action, roles in (("preflight", ("buyer", "provider")), ("offer", ("provider",)),
+                                      ("accept", ("buyer",)), ("status", ())):
+                    bridge.mesh(action)
+                    expected = {k: self.wrapper[k] for k in ("PATH", "K0NGO_PREPROD_CONFIG", "DEMETER_API_KEY")}
+                    for role in roles:
+                        key = operator.ROLES[role]
+                        expected[key] = self.wrapper[key]
+                    self.assertEqual(child.call_args.kwargs["env"], expected)
 
 
 if __name__ == "__main__":

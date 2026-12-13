@@ -4,18 +4,21 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { nodeRegistration } from "./underwriting.js";
 
-it("keeps settlement credentials and the private file locator out of the registration process", async () => {
+it("starts the covered-chain registration process without settlement or wallet credentials", async () => {
   const dir = mkdtempSync(join(tmpdir(), "k0ngo-registration-"));
   const script = join(dir, "observe.py");
   const hash = "ab".repeat(32);
+  const privateNames = ["INDEXER_URL", "DEMETER_API_KEY", "K0NGO_PREPROD_PROJECT_ID", "K0NGO_TEST_PREPROD_ENV_FILE",
+    "K0NGO_PREPROD_ENV_FILE", "K0NGO_TEST_WALLET", "K0NGO_ATTESTOR_KEY", "K0NGO_PROVIDER_WALLET",
+    "K0NGO_BUYER_WALLET", "MNEMONIC", "UNRELATED_PRIVATE_SETTING"];
   try {
     writeFileSync(script, [
       "import json, os, sys",
-      "assert not {'INDEXER_URL', 'DEMETER_API_KEY', 'K0NGO_PREPROD_PROJECT_ID', 'K0NGO_TEST_PREPROD_ENV_FILE'} & os.environ.keys()",
+      `assert not set(${JSON.stringify(privateNames)}) & os.environ.keys()`,
       "print(json.dumps(dict(registered=sys.argv[7], coveredReset=sys.argv[3], pointSlot='3', pointHash=sys.argv[5])))",
     ].join("\n"));
     vi.stubEnv("K0NGO_REGISTRATION_CLI", script);
-    for (const name of ["INDEXER_URL", "DEMETER_API_KEY", "K0NGO_PREPROD_PROJECT_ID", "K0NGO_TEST_PREPROD_ENV_FILE"]) {
+    for (const name of privateNames) {
       vi.stubEnv(name, "test-only");
     }
     const result = await nodeRegistration(dir, "0")(

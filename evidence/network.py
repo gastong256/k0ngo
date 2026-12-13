@@ -9,6 +9,8 @@ import subprocess
 import time
 from datetime import datetime, timezone
 
+from formats import tool_environment
+
 MAGIC = 731001
 NODE_REV = "97036a66bcf8c89f687ae57a048eecc0389977ef"
 GENESES = ("byron", "shelley", "alonzo", "conway", "dijkstra")
@@ -23,7 +25,8 @@ def read_json(path):
 
 
 def cli(root, *args):
-    return subprocess.check_output(["cardano-cli", *args], cwd=root, stderr=subprocess.PIPE, timeout=30)
+    return subprocess.check_output(["cardano-cli", *args], cwd=root, stderr=subprocess.PIPE,
+                                   timeout=30, env=tool_environment())
 
 
 def pool_id(root, index):
@@ -43,7 +46,7 @@ def setup(root):
     # The caller supplies a new mode-0700 directory. CLI creates every key after umask.
     os.umask(0o077)
     for program, version in (("cardano-node", "11.0.1"), ("cardano-cli", "11.0.0.0")):
-        observed = subprocess.check_output([program, "--version"], text=True)
+        observed = subprocess.check_output([program, "--version"], text=True, env=tool_environment())
         if not observed.startswith(f"{program} {version} -") or NODE_REV not in observed:
             raise ValueError(f"{program} build differs from the pinned release")
     start = datetime.fromtimestamp(int(time.time()) + 3, timezone.utc)
@@ -97,7 +100,7 @@ def node(root, producer):
                           ("operational-certificate", "opcert.cert")):
             args += [f"--shelley-{flag}", f"pools-keys/pool1/{key}"]
     with (root / "node.log").open("ab") as log:
-        proc = subprocess.Popen(args, cwd=root, stdout=log, stderr=log)
+        proc = subprocess.Popen(args, cwd=root, stdout=log, stderr=log, env=tool_environment())
         try:
             yield proc
         finally:

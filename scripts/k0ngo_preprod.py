@@ -22,7 +22,7 @@ sys.path.insert(0, str(EVIDENCE))
 
 from capture import header_at, point, schedule
 from covered import load_indices, read_block
-from formats import Invalid, Unavailable, encoded, parse, read_file, require
+from formats import Invalid, Unavailable, encoded, parse, read_file, require, tool_environment
 from history_v2 import EntropyIndex, now_ms
 from live_pipeline import prepare_metadata, send_metadata
 from network import genesis_hashes, node, pool_id, query, setup, wait_epoch
@@ -36,8 +36,6 @@ MAX_SENDS = 3
 ROLES = {"provider": "K0NGO_PROVIDER_WALLET", "buyer": "K0NGO_BUYER_WALLET"}
 ROLE = {"settings": "provider", "offer": "provider", "accept": "buyer",
         "cancel": "provider", "claim": "buyer", "expire": "provider"}
-AUTH_ENV = ("DEMETER_API_KEY", "K0NGO_PREPROD_PROJECT_ID", "INDEXER_URL", "K0NGO_TEST_WALLET",
-            "K0NGO_ATTESTOR_KEY", "K0NGO_PREPROD_ENV_FILE", "K0NGO_TEST_PREPROD_ENV_FILE", *ROLES.values())
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -99,13 +97,20 @@ def durable(path):
     fsync_dir(path.parent)
 
 
-def env_without_auth():
-    return {k: v for k, v in os.environ.items() if k not in AUTH_ENV and k != "K0NGO_REGISTRATION_CLI"}
+def take_operator_settings():
+    """Consume the wrapper inputs once, before opening a journal or running a tool."""
+    names = ("DEMETER_API_KEY", "K0NGO_PREPROD_CONFIG", "K0NGO_PREPROD_ENV_FILE",
+             "K0NGO_ATTESTOR_KEY", *ROLES.values())
+    settings = {name: os.environ.pop(name) for name in names if name in os.environ}
+    for name in ("K0NGO_PREPROD_PROJECT_ID", "INDEXER_URL", "K0NGO_TEST_WALLET",
+                 "K0NGO_TEST_PREPROD_ENV_FILE", "MNEMONIC"):
+        os.environ.pop(name, None)
+    return settings
 
 
 def child(argv, data=None, *, env=None, timeout=35, pass_fds=()):
     p = subprocess.run(argv, cwd=ROOT, input=data or b"", capture_output=True,
-                       timeout=timeout, env=env_without_auth() if env is None else env, pass_fds=pass_fds)
+                       timeout=timeout, env=tool_environment() if env is None else env, pass_fds=pass_fds)
     require(len(p.stdout) <= 1_048_576, "operator command exceeded output limit")
     return p.returncode, p.stdout
 
@@ -142,10 +147,6 @@ def lock(path, *, create=False):
         os.close(fd)
 
 
-def secret_path(name):
-    return absolute(os.environ[name])
-
-
 def public_attestor(path):
     # Let OpenSSL read the owner-only descriptor. The process receives no other credentials.
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -162,32 +163,34 @@ def public_attestor(path):
 
 
 class Bridge:
-    def __init__(self, config, wallets, credential=None, attestor=None):
+    def __init__(self, config, wallets, credential=None, attestor=None, api_key=None):
         self.config = absolute(config)
         self.wallets = {k: absolute(wallets[k]) for k in ROLES}
         self.credential = absolute(credential) if credential else None
         self.attestor = absolute(attestor) if attestor else None
+        self.api_key = api_key
         require(len(set(self.wallets.values())) == 2, "separate wallet files are required")
 
     @classmethod
-    def environment(cls):
-        return cls(secret_path("K0NGO_PREPROD_CONFIG"), {role: secret_path(key) for role, key in ROLES.items()},
-                   os.environ.get("K0NGO_PREPROD_ENV_FILE"), os.environ.get("K0NGO_ATTESTOR_KEY"))
+    def environment(cls, settings):
+        return cls(settings["K0NGO_PREPROD_CONFIG"], {role: settings[key] for role, key in ROLES.items()},
+                   settings.get("K0NGO_PREPROD_ENV_FILE"), settings.get("K0NGO_ATTESTOR_KEY"),
+                   settings.get("DEMETER_API_KEY"))
 
     @classmethod
-    def from_state(cls, state):
+    def from_state(cls, state, settings):
         paths = state["paths"]
         for role, key in ROLES.items():
-            if key in os.environ:
-                require(str(absolute(os.environ[key])) == paths["wallets"][role], "runner wallet path differs from the journal")
-        return cls(paths["config"], paths["wallets"], paths["credential"], paths["attestor"])
+            if key in settings:
+                require(str(absolute(settings[key])) == paths["wallets"][role], "runner wallet path differs from the journal")
+        return cls(paths["config"], paths["wallets"], paths["credential"], paths["attestor"],
+                   settings.get("DEMETER_API_KEY"))
 
     def access(self):
         if self.credential:
             return demeter_access(self.credential)
-        key = os.environ.get("DEMETER_API_KEY", "")
-        require(re.fullmatch(r"[A-Za-z0-9_-]{8,63}", key), "preprod provider credential unavailable")
-        return ProjectAccess(DEMETER, key)
+        require(re.fullmatch(r"[A-Za-z0-9_-]{8,63}", self.api_key or ""), "preprod provider credential unavailable")
+        return ProjectAccess(DEMETER, self.api_key)
 
     def live_history(self):
         reader = EntropyIndex(DEMETER, self.config, self.access())
@@ -202,7 +205,7 @@ class Bridge:
         return {"apiVersion": version, "tip": tip, "checkedAtMs": now_ms()}
 
     def mesh(self, action, **payload):
-        env = env_without_auth()
+        env = tool_environment()
         env.update(DEMETER_API_KEY=self.access().key, K0NGO_PREPROD_CONFIG=str(self.config))
         if action == "preflight" or action == "release":
             env.update({key: str(self.wallets[role]) for role, key in ROLES.items()})
@@ -222,7 +225,7 @@ class Bridge:
         return answer
 
     def pipeline(self, scope, action, *args):
-        env = env_without_auth()
+        env = tool_environment()
         env["K0NGO_AUTHORITY"] = str(scope)
         authenticated = action in ("anchor", "freeze", "attest")
         if authenticated:
@@ -739,9 +742,11 @@ def inspect_state(s):
             type(s["worker_enabled"]) is bool and
             s["operator_revision"] == revision() and s["paths"]["operator"] == str(ROOT), "operator revision or root changed")
     d = s["release"]["deployment"]
+    require(d["version"] == 2 and d["profile"] == 2 and s["release"]["settlement"] == {"name": "preprod"},
+            "journal requires a preprod release")
+    require(runtime_pins() == s["runtime_sha256"], "pinned operator build artifacts changed")
     w = windows(d, s["precommit"]["epoch"])
-    require(d["version"] == 2 and d["profile"] == 2 and s["release"]["settlement"] == {"name": "preprod"} and
-            deployment_id(d) == s["deployment_id"] == s["pins"]["deploymentId"] == s["release"]["deploymentId"] and
+    require(deployment_id(d) == s["deployment_id"] == s["pins"]["deploymentId"] == s["release"]["deploymentId"] and
             d["attestorKey"] == s["pins"]["attestorKey"] and s["windows"] == w and s["claim_until_utc"] == utc(w["claimUntil"]),
             "journal profile, deployment, authority or windows changed")
     require(s["budget"]["maxGrossLovelace"] == BUDGET and s["budget"]["maxProspectivePolicies"] == 2 and
@@ -751,10 +756,9 @@ def inspect_state(s):
         fixed = s["precommit"]["pools"]["large" if name == "control" else name]
         require(e["pool"] == fixed, "event selection changed")
     require(sha(absolute(s["paths"]["config"])) == s["paths"]["config_sha256"], "preprod configuration changed")
-    require(runtime_pins() == s["runtime_sha256"], "pinned operator build artifacts changed")
 
 
-def advance(path, output, worker):
+def advance(path, output, worker, settings):
     # Serialize journal access and both dedicated wallet files across worker and startup.
     require(output.resolve() != path.resolve(), "report path must differ from the authoritative journal")
     private_parent(path)
@@ -764,7 +768,7 @@ def advance(path, output, worker):
         with lock(path.with_suffix(".lock"), create=True), ExitStack() as locks:
             s = read(path)
             inspect_state(s)
-            bridge = Bridge.from_state(s)
+            bridge = Bridge.from_state(s, settings)
             for p in sorted(bridge.wallets.values()):
                 locks.enter_context(lock(p))
             op = Operator(path, s, bridge)
@@ -785,11 +789,11 @@ def advance(path, output, worker):
     atomic(output, encoded(result))
 
 
-def enable(path):
+def enable(path, settings):
     with lock(path.with_suffix(".lock"), create=True):
         s = read(path)
         inspect_state(s)
-        bridge = Bridge.from_state(s)
+        bridge = Bridge.from_state(s, settings)
         require(public_attestor(bridge.attestor) == s["pins"]["attestorKey"], "worker attestor differs from the original pin")
         require(s["phase"] in ("settlement", "recovery") and s["pending_tx"] is None and
                 any("accept" in s["events"][n]["receipts"] for n in ("small", "large")),
@@ -823,7 +827,7 @@ def interrupted(*_):
 def main():
     os.umask(0o077)
     args = cli()
-    # Source service credentials never enter the native CLI environment.
+    settings = take_operator_settings()
     signal.signal(signal.SIGINT, interrupted)
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGALRM, interrupted)
@@ -831,11 +835,10 @@ def main():
         signal.alarm(145)
     try:
         if args.command == "native":
-            for key in AUTH_ENV:
-                os.environ.pop(key, None)
+            del settings
             native_run(args.native, args.epoch)
         elif args.command == "preflight":
-            bridge = Bridge.environment()
+            bridge = Bridge.environment(settings)
             history = bridge.live_history()
             readiness = bridge.mesh("preflight")
             start = millis(args.as_of) if args.as_of else (now_ms() // 1000 + 3) * 1000
@@ -848,7 +851,7 @@ def main():
         elif args.command == "init":
             args.journal.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             private_parent(args.journal)
-            bridge = Bridge.environment()
+            bridge = Bridge.environment(settings)
             with lock(args.journal.with_suffix(".lock"), create=True), ExitStack() as locks:
                 for p in sorted(bridge.wallets.values()):
                     locks.enter_context(lock(p))
@@ -856,9 +859,9 @@ def main():
             print(encoded({"deployment_id": s["deployment_id"], "journal": str(args.journal),
                            "claim_until_utc": s["claim_until_utc"], "worker_enabled": False}).decode(), end="")
         elif args.command == "enable-worker":
-            enable(args.journal)
+            enable(args.journal, settings)
         else:
-            advance(args.journal, args.result, args.command == "tick")
+            advance(args.journal, args.result, args.command == "tick", settings)
     except (Unavailable, Invalid, OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as err:
         print(str(err) if type(err) in (Unavailable, OperationError) else
               "Required operator input, source or tool could not be established", file=sys.stderr)
