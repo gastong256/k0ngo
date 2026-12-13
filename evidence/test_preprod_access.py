@@ -1,6 +1,7 @@
 """Prospective source selection, authenticated transport and subprocess isolation."""
 
 from io import BytesIO
+from urllib.error import HTTPError
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,30 @@ class ProspectiveHistory(unittest.TestCase):
         koios.assert_called_once_with(source["preprodUrl"], self.config)
         demeter.assert_not_called()
         self.assertIsNone(access)
+
+    def test_preflight_retries_transport_on_the_same_source_before_pinning(self):
+        outage = Unavailable("historical index read failed")
+        outage.__cause__ = HTTPError("https://invalid.example", 503, "unavailable", {}, None)
+        pinned = ({"preprodApi": "koios"}, None, {"tip": self.tip})
+        with (patch.object(scenario, "preflight_entropy", side_effect=[outage, pinned]) as probe,
+              patch.object(scenario.time, "sleep") as sleep):
+            self.assertEqual(scenario.prepare_history(self.root, self.config, self.root / "yaci", None), pinned)
+            self.assertEqual([c.args for c in probe.call_args_list], [(self.config, None)] * 2)
+            sleep.assert_called_once_with(1)
+
+    def test_preflight_stops_on_identity_mismatch_and_after_transport_budget(self):
+        failure = Unavailable("wrong checkpoint")
+        with (patch.object(scenario, "preflight_entropy", side_effect=failure) as probe,
+              patch.object(scenario.time, "sleep") as sleep):
+            with self.assertRaisesRegex(Unavailable, "wrong checkpoint"):
+                scenario.prepare_history(self.root, self.config, self.root / "yaci", self.file)
+            self.assertEqual(probe.call_count, 1)
+            sleep.assert_not_called()
+            failure.__cause__ = HTTPError("https://invalid.example", 404, "missing", {}, None)
+            with self.assertRaisesRegex(Unavailable, "HTTP 404"):
+                scenario.prepare_history(self.root, self.config, self.root / "yaci", self.file)
+            self.assertEqual(probe.call_count, 4)
+            self.assertFalse((self.root / "small").exists())
 
     def test_invalid_private_configuration_never_falls_back_or_starts_a_draw(self):
         os.environ.update(K0NGO_PREPROD_CONFIG=str(self.config), K0NGO_YACI_GENESIS=str(self.root / "yaci"))

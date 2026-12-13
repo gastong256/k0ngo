@@ -9,7 +9,7 @@ import signal
 import subprocess
 import tempfile
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 from capture import header_at, point, schedule
 from covered import block_wire, load_indices, read_block
@@ -142,7 +142,24 @@ def collect(root, out, observer, private, boot, slot, txid, deadline, access):
 
 
 def prepare_history(observer, config, genesis, env_file):
-    source, access, check = preflight_entropy(config, env_file)
+    # The native genesis and pool schedule do not yet exist. Repeat a failed
+    # read against exactly this provider before pinning the observed tip.
+    for attempt in range(3):
+        try:
+            source, access, check = preflight_entropy(config, env_file)
+            break
+        except Unavailable as err:
+            cause = err.__cause__
+            if isinstance(cause, HTTPError):
+                retry_after = cause.headers.get("Retry-After") if cause.headers else None
+                retryable = cause.code in (404, 408, 429, 502, 503, 504) and not retry_after
+            else:
+                retryable = isinstance(cause, (TimeoutError, URLError, ConnectionError))
+            if not retryable or attempt == 2:
+                if isinstance(cause, HTTPError):
+                    raise Unavailable(f"preprod preflight HTTP {cause.code}") from None
+                raise
+            time.sleep(1 + attempt)
     history = {**source, "preprodConfig": str(config), "yaciGenesis": str(genesis)}
     for name, _ in POOLS:
         scope = observer / name

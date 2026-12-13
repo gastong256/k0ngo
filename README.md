@@ -156,6 +156,7 @@ Run these commands from the repository root.
 
 ```bash
 just build
+just test
 CARDANO_INIT_REQUIRE_DEVNET=1 just test
 ```
 
