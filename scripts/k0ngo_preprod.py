@@ -319,7 +319,14 @@ def runtime_pins():
     return {str(p.relative_to(ROOT)): sha(p, 64 * 1024 * 1024) for p in files}
 
 
-def initialize(path, root, bridge, cancel_control):
+def utxo_ref(text):
+    match = re.fullmatch(r"([0-9a-f]{64})#(0|[1-9][0-9]{0,4})", text)
+    if not match or int(match[2]) > 65535:
+        raise argparse.ArgumentTypeError("expected a transaction ID followed by # and an output index")
+    return {"txHash": match[1], "outputIndex": int(match[2])}
+
+
+def initialize(path, root, bridge, cancel_control, preserve=()):
     require(not path.exists(), "an existing journal already owns this scenario")
     rev = revision()
     native = read(root / "precommit.json")
@@ -328,7 +335,7 @@ def initialize(path, root, bridge, cancel_control):
     header_at(root, {"hash": native["checkpointHash"], "slot": native["bootSlot"]})
     require(bridge.attestor, "a dedicated attestor key path is required")
     preflight = bridge.live_history()
-    setup_data = bridge.mesh("release", covered=native, attestorKey=public_attestor(bridge.attestor))
+    setup_data = bridge.mesh("release", covered=native, attestorKey=public_attestor(bridge.attestor), exclude=list(preserve))
     release, pins = setup_data["release"], setup_data["pins"]
     d = release["deployment"]
     w = windows(d, native["epoch"])
@@ -337,7 +344,7 @@ def initialize(path, root, bridge, cancel_control):
     events = {k: {"pool": v, "scope": str(path.parent / k), "receipts": {}} for k, v in native["pools"].items()}
     if cancel_control:
         events["control"] = {"pool": native["pools"]["large"], "receipts": {}}
-    state = {"format": 1, "deployment_id": pins["deploymentId"], "operator_revision": rev,
+    state = {"format": 1, "deployment_id": pins["deploymentId"], "operator_revision": rev, "preserve_utxos": list(preserve),
              "phase": "startup", "claim_until_utc": utc(w["claimUntil"]), "pending_tx": None,
              "native_pending": None, "worker_enabled": False, "worker_disabled_reason": "native capture and setup required",
              "release": release, "pins": pins, "roles": setup_data["readiness"]["roles"],
@@ -419,6 +426,8 @@ class Operator:
             return wait(self.s, str(err) + ". No transaction was submitted", min(60, 5 * count))
         self.s.pop("build_failure", None)
         validate_envelope(p, self.s, action)
+        require(all({"txHash": u["txHash"], "outputIndex": u["outputIndex"]} not in self.s.get("preserve_utxos", [])
+                    for u in p["inputs"] + p["collateral"]), "transaction would consume a reserved external input")
         groups = [self.s["receipts"], *(e["receipts"] for e in self.s["events"].values())]
         require(all(r["txid"] != p["txid"] for group in groups for r in group.values()),
                 "transaction ID already confirmed for an obligation")
@@ -506,7 +515,7 @@ class Operator:
             e = self.s["events"][name]
             if "offer" not in e["receipts"]:
                 if "policy" not in e:
-                    used = [self.s["release"]["settings"]["seedUtxo"], *(
+                    used = [*self.s.get("preserve_utxos", []), self.s["release"]["settings"]["seedUtxo"], *(
                         other["policy"]["seed"] for other in self.s["events"].values() if "policy" in other)]
                     try:
                         policy = self.mesh("quote", pool=e["pool"], epoch=self.s["precommit"]["epoch"], exclude=used)
@@ -824,6 +833,8 @@ def cli():
     commands["native"].add_argument("--epoch", type=int, default=32)
     commands["init"].add_argument("--native", type=absolute, required=True)
     commands["init"].add_argument("--cancel-control", action="store_true")
+    commands["init"].add_argument("--preserve-utxo", type=utxo_ref, action="append", default=[],
+                                  help="exclude this external input from funding or collateral")
     for name in ("init", "advance", "enable-worker", "tick"):
         commands[name].add_argument("--journal", type=absolute, required=True)
     for name in ("advance", "tick"):
@@ -866,7 +877,7 @@ def main():
             with lock(args.journal.with_suffix(".lock"), create=True), ExitStack() as locks:
                 for p in sorted(bridge.wallets.values()):
                     locks.enter_context(lock(p))
-                s = initialize(args.journal, args.native, bridge, args.cancel_control)
+                s = initialize(args.journal, args.native, bridge, args.cancel_control, args.preserve_utxo)
             print(encoded({"deployment_id": s["deployment_id"], "journal": str(args.journal),
                            "claim_until_utc": s["claim_until_utc"], "worker_enabled": False}).decode(), end="")
         elif args.command == "enable-worker":

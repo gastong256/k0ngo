@@ -28,6 +28,11 @@ funded policy has its own provider seed and script instance.
 [Reference outputs and seed](deployment/preprod/references.json) ·
 [Release parameters](deployment/preprod/release.json) · [Release pins](deployment/preprod/pins.json)
 
+The authorized provider launched the typed Settings NFT in transaction
+`c9ebfc1d169cd2cefad6750675a89ffc25226c0cbfb0aa94730700502452bb8c`, output 0, with 4 ADA. Preprod recorded a successful script
+verdict at slot 141490296. The datum binds the release and its public attestor key.
+[Settings activation](https://preprod.cardanoscan.io/transaction/c9ebfc1d169cd2cefad6750675a89ffc25226c0cbfb0aa94730700502452bb8c)
+
 To reproduce the check, run `just build` and then
 `node scripts/verify_preprod_deployment.mjs`. The verifier compares the
 applied blueprint and library script bytes with the public transaction CBOR.

@@ -1,4 +1,5 @@
 import { DEFAULT_PROTOCOL_PARAMETERS, MeshWallet, output, TxBuilder, toMeshUtxo, validity } from "@meshsdk/core";
+import { deserializeTx } from "@meshsdk/core-cst";
 import { expect, it } from "vitest";
 import { checkInputRefs, envelope, settingsWindow, hasSubmissionMargin } from "./preprod-operator.js";
 import { checkConfirmedOutputs } from "./transactions.js";
@@ -41,6 +42,24 @@ it("round-trips an ephemeral signed preprod body and corroborates its canonical 
   expect(confirmed.info.hash).toBe(packet.txid);
   expect(confirmed.outputs).toHaveLength(restored.outputs.length);
   await expect(checkConfirmedOutputs(ledger, restored, { ...receipt, valid_contract: false })).rejects.toThrow("ledger verdict");
+  const hypothetical = structuredClone(outputs.at(-1)!);
+  hypothetical.input.outputIndex = outputs.length;
+  outputs.push(hypothetical);
+  await expect(checkConfirmedOutputs(ledger, restored, receipt)).rejects.toThrow("collateral return");
+  const withReturn = deserializeTx(built.tx);
+  const body = withReturn.body();
+  body.setCollateralReturn(body.outputs().at(-1)!);
+  withReturn.setBody(body);
+  const withReturnId = body.hash();
+  const expected = await txBuilder.fromCbor(withReturn.toCbor(), { blind: true });
+  const withReturnRows = outputs.map(u => ({ ...u, input: { ...u.input, txHash: withReturnId } }));
+  const index = { ...ledger, get: async (route: string) => route === "blocks/10" ? point : [withReturnId],
+    fetchUTxOs: async () => withReturnRows } as unknown as SettlementProvider;
+  const included = { ...receipt, hash: withReturnId };
+  expect((await checkConfirmedOutputs(index, expected, included)).outputs).toHaveLength(built.outputs.length);
+  hypothetical.output.amount[0].quantity = "1234567";
+  await expect(checkConfirmedOutputs(index, expected, included)).rejects.toThrow("collateral return");
+  outputs.pop();
   outputs[0].output.amount[0].quantity = "1999999";
   await expect(checkConfirmedOutputs(ledger, restored, receipt)).rejects.toThrow("differs from the balanced body");
 });

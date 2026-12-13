@@ -3,6 +3,7 @@ import {
   referenceInput, serializeAddressObj, spend, toUtxo, TxBuilder, validity,
   type BuiltTx, type Data, type Signer, type TxPart,
 } from "@meshsdk/core";
+import { deserializeTx, toTxUnspentOutput } from "@meshsdk/core-cst";
 import { derivePolicy, derivePolicyV2, policyTemplateV2, type SeedUtxo } from "./contract.js";
 import {
   mintRedeemer, pilotQuote, policyDatum, policyWindows, qualifiesZero, receiptData,
@@ -281,7 +282,7 @@ export class PolicyTransactions {
   buildExpiry(payer: string, policy: Policy) { return this.build(payer, policy, { kind: "Expire" }); }
 }
 
-type ConfirmableBody = Pick<BuiltTx, "network" | "txHash" | "fee" | "outputs" | "validity">;
+type ConfirmableBody = Pick<BuiltTx, "network" | "tx" | "txHash" | "fee" | "outputs" | "validity">;
 
 /** Check confirmed outputs and amounts, including change, for this exact balanced body. */
 export async function confirmOutputs(provider: SettlementProvider, built: BuiltTx) {
@@ -324,7 +325,17 @@ export async function checkConfirmedOutputs(provider: SettlementProvider, built:
       (w?.invalidHereafter !== undefined && (String(w.invalidHereafter) !== info.invalidAfter || block.slot >= w.invalidHereafter))) {
     throw new Error("Transaction membership or confirmed validity interval differs");
   }
-  const outputs = await provider.fetchUTxOs(built.txHash);
+  let outputs = await provider.fetchUTxOs(built.txHash);
+  // Dolos can include the hypothetical collateral return even when phase 2
+  // succeeded. Only remove the extra row if its index and signed output match.
+  if (!yaci && outputs.length === built.outputs.length + 1) {
+    const extra = outputs.find(u => u.input.txHash === built.txHash && u.input.outputIndex === built.outputs.length);
+    const signedReturn = deserializeTx(built.tx).body().collateralReturn();
+    if (!extra || !signedReturn || toTxUnspentOutput(extra).output().toCbor() !== signedReturn.toCbor()) {
+      throw new Error("Indexed collateral return differs from the signed body");
+    }
+    outputs = outputs.filter(u => u !== extra);
+  }
   if (outputs.length !== built.outputs.length) throw new Error("Confirmed output count differs");
   for (const want of built.outputs) {
     const match = outputs.find(u => u.input.outputIndex === want.outputIndex && u.input.txHash === built.txHash);

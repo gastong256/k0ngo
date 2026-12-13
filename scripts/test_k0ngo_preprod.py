@@ -85,6 +85,17 @@ class Recovery(unittest.TestCase):
     def confirmation(self):
         return {"status": "confirmed", "hash": self.ledger.body["txid"], "block": "aa" * 32, "slot": "210"}
 
+    def test_reserved_external_input_never_reaches_submission(self):
+        for field in ("inputs", "collateral"):
+            with self.subTest(field=field):
+                u = self.ledger.body[field][0]
+                self.s["preserve_utxos"] = [operator.utxo_ref(f"{u['txHash']}#{u['outputIndex']}")]
+                operator.atomic(self.path, operator.encoded(self.s))
+                with self.assertRaisesRegex(operator.Unavailable, "reserved external input"):
+                    self.resume().planned("accept", "small")
+                self.assertIsNone(operator.read(self.path)["pending_tx"])
+                self.assertNotIn("submit", [a for a, _ in self.ledger.calls])
+
     def test_crash_before_submit_keeps_the_exact_body(self):
         # Hard stop after saving the attempt but before the transport returns.
         self.ledger.failure = KeyboardInterrupt()

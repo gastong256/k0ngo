@@ -108,7 +108,10 @@ The protocol purchase and claim deadlines still bound each signed transaction.
 The operator fixes each offer's seed before signing. Supply `--cancel-control` to `init` to include a separate
 unaccepted offer and return before the two purchases. The 250 tADA gross
 ceiling counts committed outputs, fees and collateral at risk. Returned ADA
-does not replenish it. The two roles and the journal are locked during every
+does not replenish it. Use `--preserve-utxo TXID#INDEX` at initialization to reserve a seed published
+for a different deployment. The operator excludes that seed from quotes and stops
+before any send that would use it for funding or collateral.
+The two roles and the journal are locked during every
 public operation.
 
 For cutoff `T`, have both purchases confirmed by `T−5 min`. The protocol

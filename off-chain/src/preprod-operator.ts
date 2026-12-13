@@ -146,10 +146,12 @@ async function main() {
     const [pf, bf, pp] = await Promise.all([funds(provider, p.payer), funds(provider, b.payer),
       provider.fetchProtocolParameters(Number.NaN)]);
     const roles = { provider: p.payer, buyer: b.payer };
+    const excluded: ReturnType<typeof ref>[] = req.exclude ?? [];
+    const availableSeeds = pf.plain.filter(u => !excluded.some(x => x.txHash === u.txHash && x.outputIndex === u.outputIndex));
     const readiness = { roles, balances: { provider: pf.lovelace, buyer: bf.lovelace },
       collateralCandidates: { provider: pf.plain.filter(u => u.value.lovelace >= 5_000_000n).length,
         buyer: bf.plain.filter(u => u.value.lovelace >= 5_000_000n).length },
-      settingsSeed: seedFrom(pf.plain), maxTxSize: pp.maxTxSize, coinsPerUtxoSize: pp.coinsPerUtxoSize, tip: clock.slot };
+      settingsSeed: seedFrom(availableSeeds), maxTxSize: pp.maxTxSize, coinsPerUtxoSize: pp.coinsPerUtxoSize, tip: clock.slot };
     ensure(pf.lovelace >= 70_000_000n && bf.lovelace >= 20_000_000n &&
       readiness.collateralCandidates.buyer >= 1 && bf.plain.length >= 2 &&
       readiness.maxTxSize === 16384 && readiness.coinsPerUtxoSize > 0, "PREPROD_FUNDING_OR_PARAMETERS_UNAVAILABLE");
