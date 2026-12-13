@@ -1,3 +1,4 @@
+import { fundFromFaucet } from "../integration/faucet.js";
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
@@ -85,9 +86,7 @@ async function poll<T>(
 
     // Fund from the faucet: a small UTxO usable as collateral + large ones to
     // spend. NOTE: Yaci's topup amount is in ADA, not lovelace.
-    await provider.addressTopup(address, "10"); // collateral
-    await provider.addressTopup(address, "10000");
-    await provider.addressTopup(address, "10000");
+    await fundFromFaucet(provider, address, [10, 10000, 10000]);
     await poll(
       () => provider.fetchAddressUTxOs(address),
       (utxos) => utxos.length >= 3,

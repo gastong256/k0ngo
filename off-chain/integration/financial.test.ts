@@ -1,3 +1,4 @@
+import { fundFromFaucet } from "./faucet.js";
 // Each suite shares one provider and creates new wallets. Only the scaffold owns Yaci.
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
@@ -57,9 +58,7 @@ async function role(n: YaciProvider, fund: boolean) {
   await wallet.init();
   const address = await wallet.getChangeAddress();
   if (fund) {
-    await n.addressTopup(address, "8");
-    await n.addressTopup(address, "350");
-    await n.addressTopup(address, "355");
+    await fundFromFaucet(n, address, [8, 350, 355]);
     await until(() => n.fetchAddressUTxOs(address), us => us.length >= 3);
   }
   return { wallet, address, payee: payeeOf(address) };
