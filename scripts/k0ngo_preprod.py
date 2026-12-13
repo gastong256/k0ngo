@@ -100,10 +100,9 @@ def durable(path):
 def take_operator_settings():
     """Consume the wrapper inputs once, before opening a journal or running a tool."""
     names = ("DEMETER_API_KEY", "K0NGO_PREPROD_CONFIG", "K0NGO_PREPROD_ENV_FILE",
-             "K0NGO_ATTESTOR_KEY", *ROLES.values())
+             "K0NGO_ATTESTOR_KEY", "K0NGO_TEST_WALLET", *ROLES.values())
     settings = {name: os.environ.pop(name) for name in names if name in os.environ}
-    for name in ("K0NGO_PREPROD_PROJECT_ID", "INDEXER_URL", "K0NGO_TEST_WALLET",
-                 "K0NGO_TEST_PREPROD_ENV_FILE", "MNEMONIC"):
+    for name in ("K0NGO_PREPROD_PROJECT_ID", "INDEXER_URL", "K0NGO_TEST_PREPROD_ENV_FILE", "MNEMONIC"):
         os.environ.pop(name, None)
     return settings
 
@@ -172,8 +171,19 @@ class Bridge:
         require(len(set(self.wallets.values())) == 2, "separate wallet files are required")
 
     @classmethod
-    def environment(cls, settings):
-        return cls(settings["K0NGO_PREPROD_CONFIG"], {role: settings[key] for role, key in ROLES.items()},
+    def environment(cls, settings, *, preflight=False):
+        require(settings.get("K0NGO_PREPROD_CONFIG"), "K0NGO_PREPROD_CONFIG is required")
+        config = absolute(settings["K0NGO_PREPROD_CONFIG"])
+        wallets = {role: settings.get(key) for role, key in ROLES.items()}
+        if preflight and not any(wallets.values()) and settings.get("K0NGO_TEST_WALLET"):
+            # The setup wrapper exports only its selected dedicated wallet locator.
+            selected = absolute(settings["K0NGO_TEST_WALLET"])
+            names = {role: f"wallet-{role}.json" for role in ROLES}
+            require(selected.parent == config.parent and selected.name in names.values(),
+                    "preflight expects a named test wallet beside the preprod configuration")
+            wallets = {role: selected.with_name(name) for role, name in names.items()}
+        require(all(wallets.values()), "K0NGO_PROVIDER_WALLET and K0NGO_BUYER_WALLET are required")
+        return cls(config, wallets,
                    settings.get("K0NGO_PREPROD_ENV_FILE"), settings.get("K0NGO_ATTESTOR_KEY"),
                    settings.get("DEMETER_API_KEY"))
 
@@ -838,7 +848,7 @@ def main():
             del settings
             native_run(args.native, args.epoch)
         elif args.command == "preflight":
-            bridge = Bridge.environment(settings)
+            bridge = Bridge.environment(settings, preflight=True)
             history = bridge.live_history()
             readiness = bridge.mesh("preflight")
             start = millis(args.as_of) if args.as_of else (now_ms() // 1000 + 3) * 1000

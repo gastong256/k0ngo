@@ -43,6 +43,13 @@ credentials, and the operator supplies wallet and attestor paths by role and
 operation. Keep these settings out of Yaci
 test environments and browser configuration. [Demeter authentication](https://demeter.run/docs/blockfrost)
 
+The setup wrapper can run `preflight` with only its `K0NGO_TEST_WALLET`
+locator. Given `wallet-provider.json` or `wallet-buyer.json` alongside
+`K0NGO_PREPROD_CONFIG`, preflight checks both dedicated files in that
+directory. Supply both role variables for other layouts and for `init`.
+Once initialized, journal commands use the recorded wallet paths and check
+any explicit role paths supplied by the runner.
+
 Preflight checks the canonical checkpoint, current tip and one predecessor
 link. It corroborates both wallet roles and their funding, and locally
 evaluates an unsigned typed Settings launch against live protocol parameters.

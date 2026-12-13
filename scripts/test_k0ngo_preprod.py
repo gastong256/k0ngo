@@ -1,6 +1,8 @@
 """Recovery scenarios over disposable journals and an instrumented command bridge."""
 
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -361,6 +363,46 @@ class WrappedCommands(unittest.TestCase):
         self.state["runtime_sha256"] = {}
         self.assertEqual(self.invoke("tick")["status"], "BLOCKED")
         self.assertFalse((self.root / "praos.observed").exists())
+
+    def test_wrapped_preflight_accepts_the_single_wallet_locator(self):
+        wallets = {role: str(self.root / f"wallet-{role}.json") for role in operator.ROLES}
+        expected = {key: wallets[role] for role, key in operator.ROLES.items()}
+        self.probe("node", "assert json.load(sys.stdin) == {'action': 'preflight'}\n"
+                   f"assert {{name: os.environ[name] for name in {tuple(expected)!r}}} == {expected!r}\n"
+                   f"assert os.environ['DEMETER_API_KEY'] == {self.key!r}\n"
+                   "print(json.dumps({'roles': ['provider', 'buyer']}))")
+        wrapper = {key: value for key, value in self.wrapper.items() if key not in expected}
+        allowed = {"DEMETER_API_KEY", "K0NGO_PREPROD_CONFIG", *expected}
+        argv = ["k0ngo_preprod.py", "preflight", "--as-of", "2026-12-13T07:47:53Z"]
+        for index, wallet in enumerate(wallets.values(), 1):
+            with (self.subTest(wallet=Path(wallet).name),
+                  patch.dict(os.environ, {**wrapper, "K0NGO_TEST_WALLET": wallet}, clear=True),
+                  patch.object(sys, "argv", argv), patch.object(operator.signal, "alarm"),
+                  patch.object(operator.signal, "signal"), patch.object(os, "umask"),
+                  patch.object(operator.Bridge, "live_history", return_value={"checked": True}),
+                  patch.object(operator, "public_attestor", return_value="fixture-public-key"),
+                  redirect_stdout(StringIO()) as out):
+                self.assertEqual(operator.main(), 0)
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["mesh"]["roles"], ["provider", "buyer"])
+                self.assertNotIn(self.key, out.getvalue())
+                self.assertEqual(self.observed("node"), [allowed] * index)
+
+    def test_legacy_wallet_cannot_fill_missing_explicit_roles_for_startup(self):
+        settings = {"K0NGO_PREPROD_CONFIG": self.wrapper["K0NGO_PREPROD_CONFIG"],
+                    "K0NGO_TEST_WALLET": str(self.root / "wallet-provider.json")}
+        with self.assertRaisesRegex(operator.Unavailable, "K0NGO_PROVIDER_WALLET and K0NGO_BUYER_WALLET"):
+            operator.Bridge.environment(settings)
+
+    def test_wrapped_preflight_rejects_unrecognized_and_partial_paths(self):
+        settings = {"K0NGO_PREPROD_CONFIG": self.wrapper["K0NGO_PREPROD_CONFIG"]}
+        for wallet in (self.root / "personal.json", self.root / "elsewhere/wallet-provider.json"):
+            with self.subTest(wallet=wallet), self.assertRaises(operator.Unavailable):
+                operator.Bridge.environment({**settings, "K0NGO_TEST_WALLET": str(wallet)}, preflight=True)
+        settings.update(K0NGO_TEST_WALLET=str(self.root / "wallet-provider.json"),
+                        K0NGO_PROVIDER_WALLET=self.wrapper["K0NGO_PROVIDER_WALLET"])
+        with self.assertRaisesRegex(operator.Unavailable, "K0NGO_PROVIDER_WALLET and K0NGO_BUYER_WALLET"):
+            operator.Bridge.environment(settings, preflight=True)
 
     def test_restarted_operator_preserves_the_pinned_wallets_and_credential_source(self):
         file = self.root / "provider.env"
