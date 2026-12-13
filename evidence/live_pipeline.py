@@ -34,7 +34,7 @@ from timing import bounds, millis
 EPOCH = 3
 
 
-def submit_metadata(root, anchor):
+def prepare_metadata(root, anchor, *, begins=None, expires=None):
     # This spending key is created by create-testnet-data for this throwaway chain.
     (vkey,) = (root / "utxo-keys").rglob("*.vkey")
     skey = vkey.with_suffix(".skey")
@@ -53,7 +53,12 @@ def submit_metadata(root, anchor):
         .strip()
     )
     utxos = query(root, "utxo", "--address", addr, "--output-json", immutable=False)
-    txin = next(iter(utxos))
+    txin = min(utxos)
+    validity = []
+    if begins is not None:
+        validity += ["--invalid-before", str(begins)]
+    if expires is not None:
+        validity += ["--invalid-hereafter", str(expires)]
     write_json(root / "metadata.json", {"1261456967": {"bytes": anchor}})
     conn = ["--socket-path", "node.sock", "--testnet-magic", str(MAGIC)]
     cli(
@@ -69,6 +74,7 @@ def submit_metadata(root, anchor):
         "--json-metadata-detailed-schema",
         "--metadata-json-file",
         "metadata.json",
+        *validity,
         "--out-file",
         "anchor.body",
     )
@@ -86,12 +92,22 @@ def submit_metadata(root, anchor):
         "--out-file",
         "anchor.tx",
     )
-    cli(root, "conway", "transaction", "submit", *conn, "--tx-file", "anchor.tx")
     return (
         cli(root, "conway", "transaction", "txid", "--tx-file", "anchor.tx", "--output-text")
         .decode()
-        .strip()
+        .strip(), txin
     )
+
+
+def send_metadata(root):
+    cli(root, "conway", "transaction", "submit", "--socket-path", "node.sock",
+        "--testnet-magic", str(MAGIC), "--tx-file", "anchor.tx")
+
+
+def submit_metadata(root, anchor):
+    txid, _ = prepare_metadata(root, anchor)
+    send_metadata(root)
+    return txid
 
 
 def prepare(root):

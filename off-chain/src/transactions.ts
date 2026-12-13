@@ -246,7 +246,8 @@ export class PolicyTransactions {
     const ensureCurrent = () => this.clock(interval);
     const body = structuredClone({ tx: built.tx, txHash: built.txHash, validity: built.validity,
       fee: built.fee, outputs: built.outputs, exUnits: built.exUnits });
-    return { body, policy: p, sign: async (signer: PolicySigner) => {
+    return { body, policy: p, inputs: built.inputs, referenceInputs: built.referenceInputs,
+      collateral: built.collateral, change: built.change, sign: async (signer: PolicySigner) => {
       if (await signer.getNetworkId() !== 0 || await signer.getChangeAddress() !== payer) {
         throw new Error("Signing wallet does not match the selected funding address and network");
       }
@@ -257,6 +258,8 @@ export class PolicyTransactions {
       }
       await ensureCurrent();
       await built.sign({ signers: signer });
+      if (!built.signedTx) throw new Error("Missing required policy witnesses");
+      return built.signedTx;
     }, submit: async () => {
       await ensureCurrent();
       await built.submit();
@@ -278,6 +281,8 @@ export class PolicyTransactions {
   buildExpiry(payer: string, policy: Policy) { return this.build(payer, policy, { kind: "Expire" }); }
 }
 
+type ConfirmableBody = Pick<BuiltTx, "network" | "txHash" | "fee" | "outputs" | "validity">;
+
 /** Check confirmed outputs and amounts, including change, for this exact balanced body. */
 export async function confirmOutputs(provider: SettlementProvider, built: BuiltTx) {
   const deadline = Date.now() + 180000;
@@ -288,6 +293,12 @@ export async function confirmOutputs(provider: SettlementProvider, built: BuiltT
     if (Date.now() >= deadline) throw new Error("Transaction inclusion could not be confirmed");
     await new Promise(resolve => setTimeout(resolve, 1500));
   } while (true);
+  return checkConfirmedOutputs(provider, built, tx);
+}
+
+/** Verify one indexed observation without polling. The caller controls retry and recovery. */
+export async function checkConfirmedOutputs(provider: SettlementProvider, built: ConfirmableBody, tx: any) {
+  if (tx?.hash !== built.txHash) throw new Error("Transaction inclusion could not be confirmed");
   const yaci = built.network.name === "yaci";
   const height = tx.block_height;
   if ((yaci ? tx.invalid !== false : tx.valid_contract !== true) ||

@@ -1,4 +1,4 @@
-import { constants, closeSync, fstatSync, openSync, readFileSync, readSync, writeFileSync } from "node:fs";
+import { constants, closeSync, fstatSync, openSync, readSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { BlockfrostProvider, MeshWallet, YaciProvider } from "@meshsdk/core";
 import { config } from "dotenv";
@@ -8,6 +8,8 @@ import { readLovelaceBalance, readSettlement, verifyRelease } from "./settlement
 import { nodeSettlementSources } from "./settlement-files.js";
 import { nodeRegistration } from "./underwriting.js";
 import { payeeOf, PolicyTransactions, type Prepared } from "./transactions.js";
+
+import { testWalletWords } from "./test-wallet.js";
 
 const usage = "policy <offer|accept|cancel|claim|expire> --network <yaci|preprod> --release FILE [--pins V2_OPERATOR_PINS] --policy FILE --payer ADDRESS [--certificate FILE] [--out FILE] [--submit]";
 function json(path: string, kind: PublicFileKind) {
@@ -52,24 +54,6 @@ function connection(network: string) {
   const key = process.env.DEMETER_API_KEY;
   if (key) return new BlockfrostProvider(`https://${key}.cardano-preprod.blockfrost-m1.demeter.run/api/v0`);
   throw new Error("Configure a preprod index or preprod provider credential");
-}
-
-function testWalletWords() {
-  const path = process.env.K0NGO_TEST_WALLET;
-  if (!path) throw new Error("Submission needs K0NGO_TEST_WALLET");
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) || stat.size > 2048) {
-      throw new Error("Expected an owner-only dedicated test wallet file");
-    }
-    const data = JSON.parse(readFileSync(fd, "utf8"));
-    if (data.purpose !== "k0ngo-test-only" || !Array.isArray(data.words) ||
-        ![15, 24].includes(data.words.length) || !data.words.every((w: unknown) => typeof w === "string" && /^[a-z]+$/.test(w))) {
-      throw new Error("Expected dedicated test wallet");
-    }
-    return data.words as string[];
-  } finally { closeSync(fd); }
 }
 
 async function main() {

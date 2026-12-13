@@ -31,6 +31,7 @@ claim interval, Yaci returned the positive policy’s 20 ADA to its provider.
 Public preprod settlement requires its own release, 2,160 successors
 and a 24-hour claim interval. Its financial demonstration remains pending.
 [Confirmed transactions and timings](evidence/fixture/financial-v2/measurements.json) · [Financial checks and costs](spec/invariants.md#v2-financial-verification) · [Run the financial gate](off-chain/README.md#financial-integration)
+[Preprod operator and read-only preflight](docs/preprod-operator.md)
 
 ## How a policy would work
 

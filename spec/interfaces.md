@@ -494,3 +494,11 @@ verifies the confirmed fee, validity, canonical block membership and actual
 outputs. The archived rehearsal selected a Yaci reset with the v1 preprod certificate
 domain. Release admission now rejects that pairing. [Builder](../off-chain/src/transactions.ts)
 · [CLI usage](../off-chain/README.md)
+
+
+The profile 2 operator persists the exact signed body and submission
+attempt before calling preprod. Confirmation checks the same body and its
+outputs on the canonical ledger. A pending submission must be reconciled
+before another public transaction can be selected. The worker preserves
+the original pool, epoch, anchor, terms and certificate authority across
+restarts. [Preprod startup and recovery](../docs/preprod-operator.md)

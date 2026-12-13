@@ -511,7 +511,10 @@ def run(args, access=None):
                 previous = parse(read_file(path, 16384))
                 fields(previous, *record)
                 require(all(previous[k] == value for k, value in audit.items()), "acceptance audit conflict")
-            create_file(paths[1], certificate)
+            try:
+                create_file(paths[1], certificate)
+            except FileExistsError:
+                require(read_file(paths[1], 8192) == certificate, "existing certificate differs from authenticated evidence")
             result["certificateSha256"] = digest(certificate)
             result["confirmationApiVersion"] = confirmation["apiVersion"]
         elif action == "export":
