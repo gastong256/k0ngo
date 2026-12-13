@@ -453,7 +453,8 @@ class Operator:
             return self.confirm(p, observed)
         require(observed["status"] == "missing", "unexpected transaction status")
         tip = observed["tip"]
-        if max(tip, preprod_slot(now_ms())) + 10 >= p["invalidHereafter"]:
+        margin = 90 if p["action"] == "settings" else 30
+        if max(tip, preprod_slot(now_ms())) + margin >= p["invalidHereafter"]:
             if not p["attempts"]:
                 self.s.setdefault("retired_unsent", []).append({**p, "reason": "Validity ended before any submission"})
                 self.s["budget"]["committedLovelace"] -= int(p["grossLovelace"])

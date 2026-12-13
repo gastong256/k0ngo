@@ -1,6 +1,6 @@
 import { DEFAULT_PROTOCOL_PARAMETERS, MeshWallet, output, TxBuilder, toMeshUtxo, validity } from "@meshsdk/core";
 import { expect, it } from "vitest";
-import { checkInputRefs, envelope } from "./preprod-operator.js";
+import { checkInputRefs, envelope, settingsWindow, hasSubmissionMargin } from "./preprod-operator.js";
 import { checkConfirmedOutputs } from "./transactions.js";
 import type { SettlementProvider } from "./settlement-network.js";
 
@@ -43,4 +43,16 @@ it("round-trips an ephemeral signed preprod body and corroborates its canonical 
   await expect(checkConfirmedOutputs(ledger, restored, { ...receipt, valid_contract: false })).rejects.toThrow("ledger verdict");
   outputs[0].output.amount[0].quantity = "1999999";
   await expect(checkConfirmedOutputs(ledger, restored, receipt)).rejects.toThrow("differs from the balanced body");
+});
+
+it("preserves Settings inclusion time after a quiet block interval and stops before expiry", () => {
+  const { first, end } = settingsWindow(1000, 1106);
+  expect(first).toBe(1000);
+  expect(end).toBe(1706);
+  expect(hasSubmissionMargin("settings", first, end, 1000, 1106)).toBe(true);
+  expect(hasSubmissionMargin("settings", first, 1120, 1000, 1106)).toBe(false);
+  expect(hasSubmissionMargin("settings", first, end, 1000, end - 90)).toBe(false);
+  expect(hasSubmissionMargin("accept", first, 1200, 1000, 1170)).toBe(false);
+  expect(hasSubmissionMargin("accept", first, 1200, 999, 1100)).toBe(false);
+  expect(() => settingsWindow(1000, 1301)).toThrow("PREPROD_TIP_UNAVAILABLE");
 });

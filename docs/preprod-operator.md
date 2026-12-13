@@ -101,8 +101,11 @@ and two registered pools, and records the Settings seed, release, limits,
 revision and runtime hashes. `advance` then builds and confirms the typed
 Settings launch, provider offers, and buyer acceptances. The demo assigns the
 buyer as beneficiary and uses the provider wallet as the fixed service fee
-address. Each principal still has its separate ledger receipt. The operator
-fixes each offer's seed before signing. Supply `--cancel-control` to `init` to include a separate
+address. Each principal still has its separate ledger receipt. Settings uses the observed tip as its lower bound and allows ten minutes from
+the current slot for inclusion. Immediately before sending, the operator requires
+more than 90 seconds remaining for Settings or 30 seconds for a policy action.
+The protocol purchase and claim deadlines still bound each signed transaction.
+The operator fixes each offer's seed before signing. Supply `--cancel-control` to `init` to include a separate
 unaccepted offer and return before the two purchases. The 250 tADA gross
 ceiling counts committed outputs, fees and collateral at risk. Returned ADA
 does not replenish it. The two roles and the journal are locked during every

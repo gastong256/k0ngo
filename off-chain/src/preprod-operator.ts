@@ -65,6 +65,19 @@ function seedFrom(utxos: Utxo[]) {
   return ref(selected);
 }
 
+// The canonical block supplies the lower bound. A quiet period on preprod
+// must not consume the inclusion budget before the transaction is built.
+export function settingsWindow(tipSlot: number, wallSlot: number) {
+  ensure(Number.isSafeInteger(tipSlot) && Number.isSafeInteger(wallSlot) &&
+    tipSlot >= 0 && wallSlot >= tipSlot - 2 && wallSlot - tipSlot <= 300, "PREPROD_TIP_UNAVAILABLE");
+  return { first: tipSlot, end: Math.max(tipSlot, wallSlot) + 600 };
+}
+
+export function hasSubmissionMargin(action: string, lower: number, upper: number, tip: number, wall: number) {
+  const margin = action === "settings" ? 90 : 30;
+  return tip >= lower && Math.max(tip, wall) + margin < upper;
+}
+
 function buildSettings(builder: TxBuilder, settings: SettingsDeployment, picked: Utxo, payer: string,
     deploymentId: string, attestorKey: string, { first, end }: { first: number; end: number }) {
   const launch = launchParts({ script: settingsScriptFor(settings), seedUtxo: toMeshUtxo(picked),
@@ -147,7 +160,7 @@ async function main() {
       const picked = pf.plain.find(u => u.txHash === settings.seedUtxo.txHash &&
         u.outputIndex === settings.seedUtxo.outputIndex)!;
       const preview = await buildSettings(builder, settings, picked, p.payer,
-        "00".repeat(32), "11".repeat(32), { first: clock.slot, end: clock.slot + 120 });
+        "00".repeat(32), "11".repeat(32), settingsWindow(clock.slot, builder.slotAt(Date.now())));
       const ref = settingsRefFor(settings, 0);
       ensure(preview.outputs.filter(u => u.address === ref.address && u.value[ref.policyId + ref.tokenName] === 1n)
         .length === 1, "SETTINGS_PREVIEW_OUTPUT_DIFFERS");
@@ -189,8 +202,8 @@ async function main() {
       return { status: "confirmed", ...info };
     }
     if (action === "status") return { status: "missing", tip: clock.slot };
-    const stillValid = (slot: number) => slot >= p.invalidBefore && slot + 10 < p.invalidHereafter &&
-      builder.slotAt(Date.now()) + 10 < p.invalidHereafter;
+    const stillValid = (slot: number) => hasSubmissionMargin(p.action, p.invalidBefore, p.invalidHereafter,
+      slot, builder.slotAt(Date.now()));
     if (!stillValid(clock.slot)) return { status: "deferred", reason: "window" };
     for (const [address, members] of Object.entries(Object.groupBy(
       [...p.inputs, ...p.collateral, ...p.references] as (ReturnType<typeof ref> & { address: string })[], u => u.address))) {
@@ -228,7 +241,7 @@ async function main() {
       u.outputIndex === settings.seedUtxo.outputIndex);
     ensure(selected && payee.paymentKey === settings.authKeyHash, "SETTINGS_SEED_OR_AUTH_DIFFERS");
     const tip = await readSettlementV2(provider, domain, deployment, sources);
-    const end = { first: tip.slot, end: tip.slot + 120 };
+    const end = settingsWindow(tip.slot, builder.slotAt(Date.now()));
     await readSettlementV2(provider, domain, deployment, sources, end);
     const built = await buildSettings(builder, settings, selected, payer, pins.deploymentId, pins.attestorKey, end);
     await readSettlementV2(provider, domain, deployment, sources, end);
