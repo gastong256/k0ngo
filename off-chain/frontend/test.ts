@@ -1,18 +1,32 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { createFrontendApi } from "./api.js";
 import { ledgerFixture, samplePool, testEpoch } from "./fixture.js";
-import { frontendServer } from "./server.js";
+import { deploymentFiles, frontendServer } from "./server.js";
 import type { Locator, PrepareInput, Preview } from "./model.js";
 
 async function run() {
   const temporary = await mkdtemp(join(tmpdir(), "k0ngo-frontend-"));
   try {
     const ledger = await ledgerFixture(join(temporary, "api"));
+    const manifest = join(temporary, "release.json"), pins = join(temporary, "pins.json");
+    assert.equal((await deploymentFiles(temporary, {})).release, undefined);
+    const publicJson = (value: unknown) => JSON.stringify(value, (_, x) => typeof x === "bigint" ? String(x) : x);
+    const fixtureRelease = ledger.options.release!;
+    await writeFile(manifest, publicJson(fixtureRelease.manifest));
+    await assert.rejects(deploymentFiles(temporary, {}), /must both be present/);
+    await assert.rejects(deploymentFiles(temporary, { K0NGO_FRONTEND_RELEASE: manifest }), /Configure both/);
+    await writeFile(pins, publicJson(fixtureRelease.pins));
+    await writeFile(join(temporary, "catalog.json"), '[{"catalog":"fixture"}]');
+    const defaults = await deploymentFiles(temporary, {});
+    assert.deepEqual(defaults.release?.pins, fixtureRelease.pins);
+    assert.deepEqual(await defaults.catalog(), [{ catalog: "fixture" }]);
+    const custom = await deploymentFiles(temporary, { K0NGO_FRONTEND_RELEASE: manifest, K0NGO_FRONTEND_PINS: pins });
+    assert.deepEqual(await custom.catalog(), []);
     const api = createFrontendApi(ledger.options);
     const buyer = ledger.parties.buyer, beneficiary = ledger.parties.beneficiary;
     const quote = { pool: samplePool, epoch: String(testEpoch), buyer, beneficiary, deadline: "" };
@@ -274,7 +288,7 @@ async function run() {
       await checkConfirm.click();
       await page.getByText("Canonical inclusion and the exact transaction outputs were verified.").waitFor();
       await page.getByText("Confirmed", { exact: true }).waitFor();
-        await page.getByRole("button", { name: /My policies/ }).click();
+      await page.getByRole("button", { name: /My policies/ }).click();
       await page.getByRole("button", { name: /Epoch 5/ }).waitFor();
       assert.equal(mock.signCalls, 3);
 
@@ -315,6 +329,14 @@ async function run() {
       const narrow = await browser.newPage({ viewport: { width: 360, height: 840 } });
       await narrow.goto(endpoint);
       await narrow.getByRole("heading", { name: "Cover a zero-slot epoch." }).waitFor();
+      await narrow.getByRole("button", { name: "All policies 2" }).click();
+      await narrow.getByRole("button", { name: /Epoch 5.*Cancelled/ }).click();
+      await narrow.getByText("Confirmed transactions", { exact: true }).click();
+      await narrow.getByText(cancelled.txid, { exact: true }).first().waitFor();
+      await narrow.getByRole("button", { name: /Epoch 5.*Active/ }).click();
+      await narrow.getByText("Confirmed transactions", { exact: true }).click();
+      await narrow.getByText(submitted, { exact: true }).first().waitFor();
+      assert.equal(await narrow.getByRole("button", { name: "Sign and submit" }).count(), 0);
       const active = (await webApi.overview()).policies.find(p => p.status === "Active")!;
       await narrow.getByText("Import a policy locator", { exact: true }).click();
       await narrow.getByLabel("Public locator JSON").fill(JSON.stringify(active.locator));

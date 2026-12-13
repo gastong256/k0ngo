@@ -84,6 +84,34 @@ async function publicFile(path: string, max: number) {
   return data;
 }
 
+async function optionalPublicFile(path: string, max: number) {
+  try { return await publicFile(path, max); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
+export async function deploymentFiles(directory: string, env: NodeJS.ProcessEnv) {
+  const manifest = env.K0NGO_FRONTEND_RELEASE;
+  const pins = env.K0NGO_FRONTEND_PINS;
+  if (!!manifest !== !!pins) throw new Error("Configure both release and independent pins");
+  const [manifestData, pinData] = await Promise.all([
+    manifest ? publicFile(manifest, 65536) : optionalPublicFile(join(directory, "release.json"), 65536),
+    pins ? publicFile(pins, 2048) : optionalPublicFile(join(directory, "pins.json"), 2048),
+  ]);
+  if (!!manifestData !== !!pinData) throw new Error("The published release and independent pins must both be present");
+  const release = manifestData && pinData ? {
+    manifest: readPublicJson(manifestData, "release"),
+    pins: readPublicJson(pinData, "pins"),
+  } : undefined;
+  const catalog = async () => {
+    const data = env.K0NGO_FRONTEND_CATALOG ? await publicFile(env.K0NGO_FRONTEND_CATALOG, 512 * 1024) :
+      !manifest && release ? await optionalPublicFile(join(directory, "catalog.json"), 512 * 1024) : undefined;
+    return data ? JSON.parse(data.toString("utf8")) : [];
+  };
+  return { release, catalog };
+}
+
 async function loadApi() {
   dotenv({ path: join(root, ".env.local"), quiet: true });
   const key = process.env.DEMETER_API_KEY;
@@ -97,19 +125,13 @@ async function loadApi() {
     if (!/^preprod[A-Za-z0-9]+$/.test(project)) throw new Error("A preprod Blockfrost project is required");
     provider = new FrontendProvider(project, "https://cardano-preprod.blockfrost.io/api/v0", project);
   }
-  const manifest = process.env.K0NGO_FRONTEND_RELEASE, pins = process.env.K0NGO_FRONTEND_PINS;
-  if (!!manifest !== !!pins) throw new Error("Configure both release and independent pins");
-  const release = manifest && pins ? {
-    manifest: readPublicJson(await publicFile(manifest, 65536), "release"),
-    pins: readPublicJson(await publicFile(pins, 2048), "pins"),
-  } : undefined;
+  const { release, catalog } = await deploymentFiles(join(root, "deployment/preprod"), process.env);
   const node = process.env.K0NGO_FRONTEND_NATIVE, boot = process.env.K0NGO_FRONTEND_BOOT_SLOT;
-  const catalogPath = process.env.K0NGO_FRONTEND_CATALOG;
   return createFrontendApi({
     provider, release, sources: nodeSettlementSources("preprod"),
     registration: node && boot ? nodeRegistration(node, boot) : undefined,
     stateDir: resolve(process.env.K0NGO_FRONTEND_STATE || join(here, ".state")),
-    catalog: async () => catalogPath ? JSON.parse((await publicFile(catalogPath, 512 * 1024)).toString("utf8")) : [],
+    catalog,
   });
 }
 

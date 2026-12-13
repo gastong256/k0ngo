@@ -10,15 +10,22 @@ when using Node 22.
 
 Set variables in the command environment or copy [.env.example](../.env.example)
 to the ignored root `.env.local`. Leave the tracked root `.env` for the scaffold's
-connection data.
+connection data. Download the public preprod node configuration and set
+`K0NGO_PREPROD_CONFIG` to its absolute path. Set the provider key in the
+same file. [Cardano preprod configuration](https://book.world.dev.cardano.org/environments/preprod/config.json)
+
+A checkout that includes `deployment/preprod/release.json` and `pins.json`
+loads those files automatically. Compare the deployment ID, template hash and
+attestor key against your independently obtained pins before signing. The app
+checks the release against the pins and reads live Settings from preprod.
 
 | Values | Use |
 | --- | --- |
 | `DEMETER_API_KEY` or `K0NGO_PREPROD_PROJECT_ID` | Choose Demeter or a preprod Blockfrost project with the required canonical checkpoint, era, evaluation, UTxO and submission endpoints. `BLOCKFROST_PROJECT_ID` is also supported. Demeter takes precedence when both providers are supplied. |
 | `K0NGO_PREPROD_CONFIG` | Path to the independently obtained public preprod node config containing the Byron and Shelley genesis hashes. |
-| `K0NGO_FRONTEND_RELEASE` and `K0NGO_FRONTEND_PINS` | Paths to the operator's confirmed v2 preprod release and independently distributed release pins. Settings are checked on chain. With only the provider configured, the app can verify preprod and shows the deployment as unavailable. |
+| `K0NGO_FRONTEND_RELEASE` and `K0NGO_FRONTEND_PINS` | Optional paired override for the public release and its independently obtained pins. With no published or configured release, the app can still verify preprod. |
 | `K0NGO_FRONTEND_NATIVE` and `K0NGO_FRONTEND_BOOT_SLOT` | Covered native node directory and immutable boot slot used by the existing registration reader. Required for new offers. |
-| `K0NGO_FRONTEND_CATALOG` | Optional path to a JSON array of public offer locators. The app also discovers offers it submitted through the local transaction records. |
+| `K0NGO_FRONTEND_CATALOG` | Optional path to a JSON array of public offer locators. For the bundled release, the default catalog is `deployment/preprod/catalog.json` when present. The app also discovers offers it submitted through the local transaction records. |
 | `K0NGO_FRONTEND_STATE` | Optional path to the transaction record directory. The default is ignored `off-chain/frontend/.state`. Use one server process per state directory. |
 | `K0NGO_FRONTEND_PORT` | Optional loopback port. The default is 4173. |
 
@@ -41,7 +48,7 @@ demo operator's active wallets dedicated to its pinned scenario.
    Enter the buyer and beneficiary preprod payment addresses. Enter an optional
    UTC quote deadline or use the purchase cutoff. Builders use the connected
    provider's exact change address and require separate ADA-only collateral.
-3. Choose an open offer to inspect the fixed terms, or open **My policies**.
+3. Open **All policies** to inspect verified offers, accepted policies and their settlement receipts without connecting a wallet. Choose **Available offers** to buy or **My policies** for the connected address.
    Acceptance requires the named buyer's exact change address. The provider
    can cancel an unaccepted offer. Review the balanced outputs, fees, validity,
    and collateral in the app, then approve the signature in the extension.
