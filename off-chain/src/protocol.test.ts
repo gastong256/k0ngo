@@ -210,3 +210,17 @@ it("authenticates the configured provider point and clock with fail-closed error
   await expect(verifyPreprodProvider({ get: async () => { throw new Error("private provider detail"); } },
     141000000n, 141000120n)).rejects.toThrow(/^Preprod chain identity or era history unavailable$/);
 });
+
+
+it("rechecks a temporarily unavailable preprod block at the same locator", async () => {
+  const { preprodBlock } = await import("./preprod.js");
+  const routes: string[] = [];
+  const point = { height: 46, slot: 86400 };
+  const provider = { get: async (route: string) => {
+    routes.push(route);
+    if (routes.length === 1) throw new Error("replica temporarily unavailable");
+    return point;
+  } };
+  expect(await preprodBlock(provider, 46)).toEqual(point);
+  expect(routes).toEqual(["blocks/46", "blocks/46"]);
+});

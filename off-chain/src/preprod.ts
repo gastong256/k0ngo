@@ -23,13 +23,25 @@ function supportedSegment(era: Era, first: bigint, end: bigint): boolean {
     systemStart + era.end.time === checkpointTime + era.end.slot - checkpointSlot;
 }
 
+// Index replicas can briefly disagree on availability even for a known block.
+// A retry must return the same requested locator and pass all caller checks.
+export async function preprodBlock(provider: Pick<IFetcher, "get">, ref: string | number) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await provider.get("blocks/" + ref); }
+    catch {
+      if (attempt === 2) throw new Error("Preprod block unavailable");
+      await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 200));
+    }
+  }
+}
+
 /** Check a Blockfrost-compatible provider's canonical point and actual tx horizon. */
 export async function readPreprodTip(provider: Pick<IFetcher, "get">, range?: { first: bigint; end: bigint }) {
   if (range && (typeof range.first !== "bigint" || typeof range.end !== "bigint" ||
       range.first < 86400n || range.first >= range.end)) throw new Error("Invalid settlement slot range");
   // Provider errors can contain credential-bearing URLs.
-  const paths = ["genesis", "blocks/slot/86400", "blocks/latest", "network/eras"];
-  const [genesis, point, tip, eras] = await Promise.all(paths.map(path => provider.get(path)))
+  const [genesis, point, tip, eras] = await Promise.all([provider.get("genesis"),
+    preprodBlock(provider, "slot/86400"), preprodBlock(provider, "latest"), provider.get("network/eras")])
     .catch(() => { throw new Error("Preprod chain identity or era history unavailable"); });
   if (genesis?.network_magic !== 1 || genesis.system_start !== systemStart ||
       point?.hash !== checkpointHash || point.slot !== checkpointSlot || point.time !== checkpointTime ||

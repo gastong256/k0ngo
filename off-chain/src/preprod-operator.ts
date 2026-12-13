@@ -2,10 +2,10 @@
 // operation at a time. Signed bytes travel over private stdin/stdout pipes.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BlockfrostProvider, MeshWallet, toMeshUtxo, toUtxo, TxBuilder, validity, type BuiltTx, type Utxo } from "@meshsdk/core";
+import { BlockfrostProvider, MeshWallet, output, referenceInput, toMeshUtxo, toUtxo, TxBuilder, validity, type BuiltTx, type Utxo } from "@meshsdk/core";
 import { deserializeTx } from "@meshsdk/core-cst";
 import { launchParts } from "@contracts-library/meshjs";
-import { policyTemplateV2 } from "./contract.js";
+import { derivePolicyV2, policyTemplateV2 } from "./contract.js";
 import { parseCertificateV2, parsePolicy } from "./policy-files.js";
 import { readPublicJson } from "./public-json.js";
 import { preprodShelleyGenesis, preprodShelleyMs, riskSettingsData } from "./protocol.js";
@@ -16,7 +16,7 @@ import { nodeSettlementSources } from "./settlement-files.js";
 import { observeSettlementV2, readSettlementV2 } from "./settlement-v2.js";
 import { checkManifestV2 } from "./release-v2.js";
 import { testWalletWords } from "./test-wallet.js";
-import { checkConfirmedOutputs, payeeOf, PolicyTransactions } from "./transactions.js";
+import { addressOf, checkConfirmedOutputs, payeeOf, PolicyTransactions } from "./transactions.js";
 import { nodeRegistration } from "./underwriting.js";
 
 const encode = (v: unknown) => JSON.stringify(v, (_, x) => typeof x === "bigint" ? x.toString() : x);
@@ -221,6 +221,44 @@ async function main() {
       signal: AbortSignal.timeout(12000) });
     ensure(res.ok && await res.json() === tx.txHash, "SUBMIT_RESULT_UNCERTAIN");
     return { status: "submitted", txid: tx.txHash };
+  }
+
+  if (action === "publish-references") {
+    // The publisher pays only the fees and the recoverable minimum ADA for
+    // these CIP-33 outputs. The referenced provider inputs remain unspent.
+    const publisher = await wallet(provider, "buyer");
+    ensure(publisher.payer === req.roles.buyer && publisher.payer !== req.roles.provider, "WRONG_PUBLISHER");
+    const live = await funds(provider, req.roles.provider);
+    const watched: ReturnType<typeof ref>[] = req.referenceInputs;
+    ensure(Array.isArray(watched) && watched.length >= 1 && watched.length <= 8, "REFERENCE_INPUTS_REQUIRED");
+    const refs = watched.map(row => {
+      const u = live.plain.find(x => x.txHash === row.txHash && x.outputIndex === row.outputIndex);
+      ensure(u, "REFERENCE_INPUT_SPENT");
+      return referenceInput({ utxo: toMeshUtxo(u) });
+    });
+    const seed = seedFrom(live.plain.filter(u => !watched.some(x => x.txHash === u.txHash && x.outputIndex === u.outputIndex)));
+    const policy = derivePolicyV2(deployment, seed, pins.templateHash);
+    const settings = settingsRefFor(release.settings, 0);
+    const holder = addressOf({ paymentKey: publisher.payee.paymentKey, stake: null });
+    const spendable = await funds(provider, publisher.payer);
+    const range = settingsWindow(clock.slot, builder.slotAt(Date.now()));
+    const scripts = [policy.script, settingsScriptFor(release.settings)];
+    const built = await builder.build([
+      ...refs, ...scripts.map(scriptRef => output({ address: holder, value: {}, scriptRef })),
+      validity({ invalidBefore: range.first, invalidHereafter: range.end }),
+    ], { payer: { changeAddress: publisher.payer, utxos: spendable.plain } });
+    const scriptOutputs = built.outputs.filter(u => u.script);
+    ensure(scriptOutputs.length === 2 && scriptOutputs[0].script?.hash === policy.policyId &&
+      scriptOutputs[1].script?.hash === settings.policyId && built.inputs.every(u => u.address === publisher.payer) &&
+      !built.collateral?.inputs.length && built.fee < 2000000n &&
+      scriptOutputs.every(u => u.address === holder && Object.keys(u.value).length === 1) &&
+      scriptOutputs.reduce((sum, u) => sum + u.value.lovelace, 0n) < 80000000n, "REFERENCE_PUBLICATION_DIFFERS");
+    await readSettlementV2(provider, domain, deployment, sources, range);
+    await built.sign({ signers: publisher.w });
+    ensure(built.signedTx, "MISSING_PUBLISHER_SIGNATURE");
+    return { ...envelope(built, built, built.signedTx, publisher.payer), seed, holder,
+      scripts: scriptOutputs.map((u, i) => ({ index: u.outputIndex, policyId: u.script!.hash,
+        address: i === 0 ? policy.address : settings.address, lovelace: u.value.lovelace })) };
   }
 
   const role = action === "accept" || action === "claim" ? "buyer" : "provider";

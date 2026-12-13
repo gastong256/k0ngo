@@ -1,5 +1,6 @@
 // A release selects the chain. The operator supplies its genesis and the same node's era service.
 import blake from "blakejs";
+import { preprodBlock } from "./preprod.js";
 import { readSettlement, type SettlementDomain, type SettlementProvider } from "./settlement-network.js";
 import { checkSettlementV2, type SettlementObservationV2 } from "./release-v2.js";
 import { type DeploymentV2 } from "./protocol-v2.js";
@@ -85,9 +86,9 @@ export async function observeSettlementV2(provider: SettlementProvider, domain: 
       securityParam: g.securityParam, checkpoint: { height: BigInt(cp.height), slot: BigInt(cp.slot),
         hash: cp.hash, timeMs: BigInt(cp.time) * 1000n } };
   } else {
-    const [config, genesis, cp] = await Promise.all([sources.readConfig(), provider.get("genesis"), provider.get("blocks/46")]);
-    const tipBlock = await provider.get("blocks/" + tip.hash);
-    const canonical = await provider.get("blocks/" + tipBlock.height);
+    const [config, genesis, cp] = await Promise.all([sources.readConfig(), provider.get("genesis"), preprodBlock(provider, 46)]);
+    const tipBlock = await preprodBlock(provider, tip.hash);
+    const canonical = await preprodBlock(provider, tipBlock.height);
     if (!natural(tipBlock.height) || tipBlock.slot !== tip.slot || tipBlock.hash !== tip.hash ||
         canonical.hash !== tip.hash || canonical.slot !== tip.slot) throw new Error("Preprod tip differs from canonical height");
     observed = { networkMagic: genesis.network_magic, shelleyGenesis: config.ShelleyGenesisHash,

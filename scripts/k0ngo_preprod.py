@@ -34,7 +34,7 @@ from timing import bounds, millis, utc
 BUDGET = 250_000_000
 MAX_SENDS = 3
 ROLES = {"provider": "K0NGO_PROVIDER_WALLET", "buyer": "K0NGO_BUYER_WALLET"}
-ROLE = {"settings": "provider", "offer": "provider", "accept": "buyer",
+ROLE = {"publish-references": "buyer", "settings": "provider", "offer": "provider", "accept": "buyer",
         "cancel": "provider", "claim": "buyer", "expire": "provider"}
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 
