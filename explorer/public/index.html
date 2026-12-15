@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121522">
+  <meta name="description" content="Inspect K0NGO’s epoch 48 pilot, archived leadership slots and public Cardano Preprod receipts. Experimental, read-only, test ADA only.">
+  <meta property="og:image" content="/assets/og-preview.png">
+  <title>K0NGO Explorer · Epoch 48</title>
+  <link rel="icon" href="/assets/k0ngo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label="K0NGO Explorer home"><img src="/assets/k0ngo-logo-dark.svg" width="132" alt="K0NGO"><span>Explorer</span></a>
+    <nav aria-label="Main"><a href="#policies">Policies</a><a href="#receipts">Receipts</a><a href="#evidence">Evidence</a></nav>
+    <div class="network"><span class="diamond"></span>Cardano Preprod</div>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="wrap intro">
+      <div>
+        <div class="eyebrow">Experimental pilot &nbsp; / &nbsp; Epoch 48</div>
+        <h1>K=0. <em>And go.</em></h1>
+        <p>What happens when a stake pool draws zero leadership slots? Follow two pools through one epoch, from a funded offer to a payout or reserve return.</p>
+        <div class="actions"><a class="cta" href="#policies">Explore policies <span aria-hidden="true">↓</span></a><a href="#process">How it works <span aria-hidden="true">↘</span></a></div>
+        <div class="disclosure">Post-submission · public read-only explorer</div>
+      </div>
+      <figure aria-label="Archived leadership schedule">
+        <div class="row">
+          <figcaption>Slot map</figcaption>
+          <div class="switch" aria-label="Show archived schedule" role="group">
+            <button data-map="small" aria-pressed="false">Small pool</button><button data-map="large" aria-pressed="true">Large pool</button>
+          </div>
+        </div>
+        <div id="slots" aria-hidden="true"></div>
+        <div class="row caption"><span id="legend" role="status">Loading archive…</span><a href="/evidence/schedules.json">Conway archive ↗</a></div>
+      </figure>
+    </div>
+  </section>
+  <section id="policies" class="wrap section">
+    <div class="heading">
+      <div><div class="eyebrow">Published pilot outcome</div><h2>Two pools, one epoch</h2></div>
+      <div class="sync"><span id="sync-status" role="status" aria-live="polite">Checking Koios…</span>
+        <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3v6h-6M3 21v-6h6M20 9a8.5 8.5 0 0 0-15-2M4 15a8.5 8.5 0 0 0 15 2"/></svg>Refresh</button>
+      </div>
+    </div>
+    <div id="cards" class="cards"></div>
+    <noscript>JavaScript is needed for live checks. The small pool drew zero slots and received 20 test ADA. The large pool drew 126 slots and its provider recovered 20 test ADA. See the original captures below.</noscript>
+    <p class="note">Terminal receipts · 14 Dec 2026 · <a href="https://github.com/gastong256/k0ngo/blob/main/pitch/K0NGO-business-pitch.pdf" target="_blank" rel="noopener noreferrer">Pilot pitch ↗</a> · All amounts in test ADA. Koios checks are shown separately.</p>
+  </section>
+  <section id="receipts" class="wrap section">
+    <div class="heading">
+      <div><div class="eyebrow">Cardano Preprod</div><h2>Transaction trail</h2></div>
+      <nav class="switch" aria-label="Policy receipts"><a href="#small">Small pool</a><a href="#large">Large pool</a></nav>
+    </div>
+    <div id="trail"></div>
+  </section>
+  <section id="evidence" class="wrap section">
+    <div class="eyebrow">Verification scope</div><h2>What the evidence shows</h2>
+    <div id="matrix"></div>
+    <div id="inspector" class="paper"></div>
+  </section>
+  <section id="process" class="wrap section">
+    <div class="eyebrow">How the pilot worked</div>
+    <h2>Insure the draw, not the node.</h2>
+    <p class="lead">K counts eligible leadership slots. A pool can draw a slot and miss its block. That would still count toward K.</p>
+    <ol class="steps">
+      <li><h3>Before the draw</h3>The provider locked 20 test ADA. The buyer paid 5, split between a 3 test ADA provider premium and a 2 test ADA service fee.</li>
+      <li><h3>Observe epoch 48</h3>The controlled Conway chain ran 600 slots with an active slot coefficient of 0.20 and network magic 731001.</li>
+      <li><h3>Attest the result</h3>One trusted attestor could certify the event. The claim required a signed zero result for the full interval.</li>
+      <li><h3>Resolve on Preprod</h3>The beneficiary received the reserve on a valid claim. After expiry the unused reserve went back to the provider.</li>
+    </ol>
+    <details><summary>Real app captures · original pilot</summary>
+      <div class="captures"><img loading="lazy" src="/assets/real-dashboard.png" alt="Original pilot dashboard, archived screenshot">
+        <img loading="lazy" src="/assets/real-claim.png" alt="Original small-pool claim history">
+        <img loading="lazy" src="/assets/real-expiry.png" alt="Original large-pool expiry history"></div>
+    </details>
+    <details><summary>Sources and native replay instructions</summary>
+      <p>In a separate checkout of the frozen protocol, follow the <a id="instructions">evidence guide ↗</a> and run <code>just build</code> then <code>just test-evidence</code>. Inspect the <a id="archive">epoch 48 bundles ↗</a> and compare the measured Haskell schedules. These commands run outside the Explorer.</p>
+      <p>Koios supplies block membership, decoded transactions and Plutus verdicts. The Explorer checks those records against pinned observations and pilot terms. It does not re-execute validators or authenticate the chain independently.</p>
+    </details>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <img src="/assets/k0ngo-logo-light.svg" width="132" alt="K0NGO">
+    <p>Public read-only Explorer · post-submission interface</p>
+    <p>Experimental MVP · test ADA only · one attestor (1/1). No mainnet deployment, customers, revenue or independent audit. No insurance offer.</p>
+    <p>Frozen protocol SHA <a href="https://github.com/gastong256/k0ngo/tree/1f715f90b07f41a8282e8cb5362ee4cbd780dd29" target="_blank" rel="noopener noreferrer"><code>1f715f90b07f41a8282e8cb5362ee4cbd780dd29</code> ↗</a></p>
+  </div>
+</footer>
+</body></html>

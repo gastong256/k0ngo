@@ -1,0 +1,14 @@
+node_modules/
+.vercel/
+.codex-runs/
+.state/
+qa/
+coverage/
+.env
+.env.*
+*.log
+*.zip
+*.pem
+*.skey
+*.key
+*:Zone.Identifier

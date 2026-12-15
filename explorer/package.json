@@ -1,0 +1,14 @@
+{
+  "name": "k0ngo-public-explorer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "npm test && node scripts/check.mjs"
+  }
+}

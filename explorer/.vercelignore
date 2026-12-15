@@ -1,0 +1,17 @@
+/*
+!/public/
+!/api/
+!/lib/
+!/package.json
+!/package-lock.json
+!/vercel.json
+**/.env*
+**/.state
+**/.git
+**/.codex-runs
+**/*.log
+**/*.zip
+**/*.pem
+**/*.skey
+**/*.key
+**/node_modules

@@ -1,0 +1,12 @@
+# Static sources are served directly; build validates their structure.
+build:
+    @node scripts/check.mjs
+
+test:
+    @npm test
+
+clean:
+    @echo "Explorer serves source files directly; there are no compiled artifacts to remove."
+
+dev:
+    @npm run dev
