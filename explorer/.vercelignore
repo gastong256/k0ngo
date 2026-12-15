@@ -5,6 +5,9 @@
 !/package.json
 !/package-lock.json
 !/vercel.json
+!/scripts/
+!/.vercelignore
+!/explorer/
 **/.env*
 **/.state
 **/.git

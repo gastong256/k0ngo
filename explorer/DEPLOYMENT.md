@@ -10,7 +10,7 @@ Root Directory: explorer
 Framework: Other
 Static output: public
 Node.js: 24.x
-Build Command: empty
+Build Command: node scripts/check.mjs
 Install Command: empty
 
 Run npm run check locally before publishing.
