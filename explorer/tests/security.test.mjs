@@ -72,7 +72,7 @@ test('local HTTP route allowlist and Vercel-equivalent CSP',async t=>{
 });
 test('deployment surface, no secrets or transaction APIs',()=>{
   assert.deepEqual(readdirSync('api').sort(),['health.js','overview.js','tx.js']);
-  assert.match(readFileSync('.vercelignore','utf8'),/^\/\*\n!\/public\//);
+  assert.match(readFileSync('.vercelignore','utf8'),/^\/\*\n!\/public\n/);
   for(const dir of ['public','lib','api']){
     for(const entry of readdirSync(dir,{recursive:true,withFileTypes:true})){
       assert.doesNotMatch(entry.name,/^\.|\.(?:pem|skey|key|log)$/);
